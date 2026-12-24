@@ -1,70 +1,63 @@
-/* Tab Harbor — tokens de design (dark premium + esmeralda). Importado por popup/options/sidepanel. */
+/* Tab Harbor: valores de design. Claro e escuro saem do mesmo lugar, por light-dark(). */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* Superfícies */
-  --bg: #0b0f14;
-  --surface: #12181f;
-  --surface-2: #1a222c;
-  --border: #243040;
-  --border-strong: #32404f;
+  /* Superfícies: verde de água funda, do casco ao papel de carta náutica */
+  --bg: light-dark(#f3f7f5, #0c1412);
+  --surface: light-dark(#ffffff, #14201c);
+  --surface-2: light-dark(#e6eeea, #1d2c27);
+  --border: light-dark(#d3ded9, #263832);
+  --border-strong: light-dark(#7a8f86, #5f7a70);
 
-  /* Texto (AA sobre --surface) */
-  --text: #e8eef5;
-  --text-2: #a7b4c2;
-  --text-3: #7d8b9a;
+  /* Texto: AA sobre bg, surface e surface-2 */
+  --text: light-dark(#0f1f1a, #e6f1ec);
+  --text-2: light-dark(#486057, #a3b9b0);
 
-  /* Acento esmeralda */
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-dim: rgba(16, 185, 129, .14);
-  --accent-ink: #052e22;
+  /* Destaque esmeralda */
+  --accent: light-dark(#047857, #34d399);
+  --accent-hover: light-dark(#065f46, #6ee7b7);
+  --accent-dim: light-dark(#d5efe4, #143a2d);
+  --accent-ink: light-dark(#ffffff, #04231a);
 
-  /* Semânticos */
-  --warn: #f59e0b;
-  --warn-dim: rgba(245, 158, 11, .12);
-  --warn-ink: #451a03;
-  --danger: #f87171;
-  --danger-dim: rgba(248, 113, 113, .12);
-  --danger-ink: #450a0a;
+  /* Avisos */
+  --warn: light-dark(#8a4b00, #fbbf24);
+  --warn-dim: light-dark(#fdf0d5, #33280f);
+  --danger: light-dark(#b42318, #fca5a5);
+  --danger-dim: light-dark(#fde8e6, #3b1a1a);
 
-  /* Foco */
-  --focus-ring: 0 0 0 3px rgba(16, 185, 129, .35);
-
-  /* Tipografia — sistema, sem rede */
+  /* Tipografia do sistema, sem rede */
   --font: system-ui, "Segoe UI Variable", "Segoe UI", sans-serif;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
-  --weight-1: 500;
-  --weight-2: 600;
-  --weight-3: 700;
+  --text-input: 15px;
+  --text-lg: 18px;
+  --text-xl: 40px;
 
-  /* Espaçamento base 4 */
+  --space-0: 2px;
   --space-1: 4px;
+  --space-1h: 6px;
   --space-2: 8px;
+  --space-2h: 10px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-5: 20px;
   --space-6: 24px;
+  --space-8: 40px;
 
-  /* Raios */
-  --radius-sm: 8px;
+  /* Tamanhos: múltiplos da grade */
+  --target: 24px;
+  --control-sm: calc(var(--space-1) * 7);
+  --control: calc(var(--space-2) * 4);
+  --control-lg: 40px;
+  --icon-sm: 16px;
+  --icon: 18px;
+
+  --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 12px;
+  --radius-full: 999px;
 
-  /* Sombras */
-  --shadow: 0 1px 2px rgba(0, 0, 0, .4);
-  --shadow-glow: 0 4px 14px rgba(16, 185, 129, .25);
+  --line: thin solid var(--border);
+  --shadow: 0 8px 28px light-dark(rgba(15, 31, 26, .18), rgba(0, 0, 0, .5));
 }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    scroll-behavior: auto !important;
-    transition-duration: .01ms !important;
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

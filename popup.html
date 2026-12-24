@@ -4,108 +4,19 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tab Harbor</title>
-    <link rel="stylesheet" href="popup.css">
+    <script src="ui/theme.js"></script>
+    <link rel="stylesheet" href="styles/tokens.css">
+    <link rel="stylesheet" href="styles/controls.css">
+    <link rel="stylesheet" href="styles/app.css">
   </head>
-  <body>
-    <main class="popup">
-      <header class="header">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V20"/><path d="M8 10.5h8"/><path d="M5 15c0 3.5 3.1 5.6 7 5.6s7-2.1 7-5.6"/><path d="M5 15v-2M19 15v-2"/></svg>
-          </span>
-          <div>
-            <h1>Tab Harbor</h1>
-            <p id="tab-count">Carregando abas...</p>
-          </div>
-        </div>
-        <button id="refresh" class="btn btn-icon" type="button" title="Atualizar lista" aria-label="Atualizar lista">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>
-        </button>
-      </header>
-
-      <div class="view-tabs" role="tablist" aria-label="Visualização">
-        <button id="tabs-tab" class="view-tab is-active" role="tab" aria-selected="true" aria-controls="tabs-view" tabindex="0" type="button" data-view="tabs">Abas</button>
-        <button id="sessions-tab" class="view-tab" role="tab" aria-selected="false" aria-controls="sessions-view" tabindex="-1" type="button" data-view="sessions">Sessões</button>
-        <button id="tools-tab" class="view-tab" role="tab" aria-selected="false" aria-controls="tools-view" tabindex="-1" type="button" data-view="tools">Ferramentas</button>
-      </div>
-
-      <section id="tabs-view" role="tabpanel" aria-labelledby="tabs-tab">
-        <div class="session-save-row">
-          <button id="save-session" class="btn btn-ghost" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            Salvar sessão
-          </button>
-        </div>
-        <section id="duplicate-notice" class="notice notice-warn" hidden>
-          <span class="duplicate-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v5"/><path d="M12 16.2v.01"/></svg>
-          </span>
-          <span id="duplicate-count"></span>
-          <div class="notice-actions"><button id="close-duplicates" class="btn btn-ghost" type="button">Fechar duplicadas</button></div>
-        </section>
-        <label class="search-box" for="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-          <input id="search" type="search" role="combobox" aria-label="Buscar abas" aria-expanded="true" aria-autocomplete="list" placeholder="Buscar por título ou URL" autocomplete="off" spellcheck="false" autofocus aria-controls="tab-list">
-          <kbd>Esc</kbd>
-        </label>
-        <section id="tab-list" class="tab-list" role="tree" aria-label="Abas abertas">
-          <div class="status">Carregando abas...</div>
-        </section>
-      </section>
-
-      <section id="sessions-view" class="sessions-view" hidden role="tabpanel" aria-labelledby="sessions-tab">
-        <div class="sessions-header">
-          <span>Suas sessões salvas</span>
-          <span id="session-count" class="session-limit">0/20</span>
-        </div>
-        <div id="session-list" class="session-list"><div class="status">Carregando sessões...</div></div>
-      </section>
-
-      <section id="tools-view" class="tools-view" hidden role="tabpanel" aria-labelledby="tools-tab">
-        <div class="tools-heading">
-          <div>
-            <strong>Vídeo e privacidade</strong>
-            <span id="tools-page-label">Ações rápidas na aba atual</span>
-          </div>
-          <button id="open-sidepanel" class="btn btn-text" type="button">Painel lateral</button>
-        </div>
-        <section class="card" aria-labelledby="video-tool-title">
-          <div class="card-heading"><h2 id="video-tool-title">Velocidade do vídeo</h2><span id="video-state" class="pill">Não verificado</span></div>
-          <div id="live-notice" class="notice notice-warn" hidden></div>
-          <div class="rate-stepper">
-            <button id="rate-down" type="button" aria-label="Diminuir velocidade">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
-            </button>
-            <output id="rate-value">1x</output>
-            <button id="rate-up" type="button" aria-label="Aumentar velocidade">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            </button>
-          </div>
-          <div class="rate-presets" role="group" aria-label="Velocidades predefinidas">
-            <button type="button" data-rate="1">1x</button><button type="button" data-rate="1.25">1,25x</button><button type="button" data-rate="1.5">1,5x</button><button type="button" data-rate="2">2x</button><button type="button" data-rate="3">3x</button>
-          </div>
-          <label class="switch"><input id="remember-site" type="checkbox"> <span>Lembrar esta velocidade neste site</span></label>
-          <p id="video-help" class="tool-help">Clique em verificar para procurar vídeos na aba ativa.</p>
-          <button id="scan-video" class="btn btn-primary btn-block" type="button">Verificar vídeos</button>
-          <div class="tool-actions"><button id="reset-video" class="btn btn-ghost" type="button">Voltar a 1x</button><button id="apply-video" class="btn btn-ghost" type="button">Aplicar velocidade</button></div>
-        </section>
-        <section class="card" aria-labelledby="adblock-tool-title">
-          <div class="card-heading"><h2 id="adblock-tool-title">Bloqueio de anúncios</h2><span id="adblock-state" class="pill">Desligado</span></div>
-          <p class="tool-help">Bloqueia domínios conhecidos de anúncios e rastreadores dentro do navegador. Não altera o DNS do Windows.</p>
-          <label class="switch"><input id="adblock-toggle" type="checkbox"><span>Ativar bloqueio básico</span></label>
-          <button id="open-options" class="btn btn-ghost btn-block" type="button">Configurar listas e sites</button>
-        </section>
-      </section>
-      <div id="status-message" class="status-bar" role="status" aria-live="polite"></div>
-    </main>
+  <body data-surface="popup">
+    <div id="app"><p class="boot">Abrindo o Tab Harbor… Se esta mensagem não sair, recarregue a extensão na página de extensões do navegador.</p></div>
     <script src="lib/url.js"></script>
+    <script src="lib/format.js"></script>
     <script src="lib/tabs-logic.js"></script>
     <script src="lib/sessions-logic.js"></script>
     <script src="lib/settings.js"></script>
-    <script src="lib/live-detect.js"></script>
-    <script src="lib/api.js"></script>
-    <script src="lib/format.js"></script>
-    <script src="lib/video-core.js"></script>
-    <script src="popup.js"></script>
+    <script src="lib/video-client.js"></script>
+    <script type="module" src="ui/app.js"></script>
   </body>
 </html>

@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-for (const file of ["url.js", "tabs-logic.js", "sessions-logic.js", "settings.js", "live-detect.js", "video-core.js", "dnr-rules.js"]) {
+for (const file of ["url.js", "format.js", "tabs-logic.js", "sessions-logic.js", "settings.js", "live-detect.js", "video-core.js", "dnr-rules.js"]) {
   require(join(here, "..", "lib", file));
 }
 

@@ -1,232 +1,75 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tab Harbor — Página de Teste de Vídeo</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; background: #f5f5f5; }
-    h1 { color: #1a1a1a; }
-    .test-section { background: white; border-radius: 8px; padding: 1.5rem; margin: 1.5rem 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .test-section h2 { margin-top: 0; color: #2563eb; font-size: 1.25rem; }
-    .test-section p { color: #666; font-size: 0.9rem; }
-    video { max-width: 100%; border-radius: 4px; background: #000; }
-    .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
-    .video-item { background: #fafafa; padding: 0.75rem; border-radius: 6px; border: 1px solid #e5e5e5; }
-    .video-item video { width: 100%; height: auto; }
-    .video-item label { display: block; font-size: 0.85rem; color: #444; margin-top: 0.5rem; }
-    .status { padding: 0.5rem 0.75rem; border-radius: 4px; font-size: 0.85rem; margin: 1rem 0; }
-    .status.info { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
-    .status.success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .status.warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-    .checklist { list-style: none; padding: 0; }
-    .checklist li { padding: 0.4rem 0; border-bottom: 1px solid #eee; font-size: 0.9rem; }
-    .checklist li::before { content: "☐ "; color: #666; }
-    .checklist li.done::before { content: "✓ "; color: #16a34a; }
-    .checklist li.fail::before { content: "✗ "; color: #dc2626; }
-    button { background: #2563eb; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; font-size: 0.9rem; }
-    button:hover { background: #1d4ed8; }
-    .inline-video { display: inline-block; margin: 0.5rem; }
-    #live-simulator { background: #fef2f2; border: 1px solid #fecaca; }
-    .live-badge { display: inline-block; background: #dc2626; color: white; padding: 0.15rem 0.5rem; border-radius: 3px; font-size: 0.75rem; font-weight: bold; margin-left: 0.5rem; }
-  </style>
-</head>
-<body>
-  <h1>⚓ Tab Harbor — Página de Teste</h1>
-
-  <div class="status info">
-    <strong>Instruções:</strong> Carregue esta página no Chrome após carregar a extensão em <code>chrome://extensions</code>. Use o popup ou side panel da extensão para testar as funcionalidades.
-  </div>
-
-  <section class="test-section">
-    <h2>📺 Vídeo HTML5 Simples</h2>
-    <p>Vídeo local com controles padrão. Teste: detecção, velocidade, overlay e atalhos.</p>
-    <video controls preload="metadata">
-      <source src="fixtures/silence.wav" type="audio/wav">
-      Seu navegador não suporta vídeos HTML5.
-    </video>
-  </section>
-
-  <section class="test-section">
-    <h2>🎬 Múltiplos Vídeos (dominante)</h2>
-    <p>Testa seleção do vídeo dominante por área visível.</p>
-    <div class="video-grid">
-      <div class="video-item">
-        <video controls preload="metadata">
-          <source src="fixtures/silence.wav" type="audio/wav">
-        </video>
-        <label>Vídeo pequeno (A)</label>
-      </div>
-      <div class="video-item">
-        <video controls preload="metadata">
-          <source src="fixtures/silence.wav" type="audio/wav">
-        </video>
-        <label>Vídeo grande (B) — deve ser dominante</label>
-      </div>
-      <div class="video-item">
-        <video controls preload="metadata">
-          <source src="fixtures/silence.wav" type="audio/wav">
-        </video>
-        <label>Vídeo pequeno (C)</label>
-      </div>
-    </div>
-  </section>
-
-  <section class="test-section" id="live-simulator">
-    <h2>🔴 Simulador de Live <span class="live-badge">AO VIVO</span></h2>
-    <p>Simula transmissão com duração Infinity e janela seekable deslizante. Deve acionar aviso heurístico.</p>
-    <video id="live-video" preload="metadata">
-      <source src="fixtures/silence.wav" type="audio/wav">
-    </video>
-    <div style="margin-top: 1rem;">
-      <button id="simulate-live">Simular metadados de live</button>
-      <button id="reset-live">Resetar para normal</button>
-    </div>
-    <p id="live-status" style="margin-top: 0.5rem; font-family: monospace; font-size: 0.85rem;"></p>
-  </section>
-
-  <section class="test-section">
-    <h2>🖼️ Vídeo em Iframe</h2>
-    <p>Testa detecção de vídeo dentro de iframe (mesma origem).</p>
-    <iframe src="iframe-video.html" style="width: 100%; height: 350px; border: 1px solid #ddd; border-radius: 4px;"></iframe>
-  </section>
-
-  <section class="test-section">
-    <h2>✅ Checklist de Validação</h2>
-    <ul class="checklist" id="checklist">
-      <li>Extensão carregada sem erros no service worker</li>
-      <li>Popup abre e lista abas corretamente</li>
-      <li>Side panel abre e mostra estado da aba</li>
-      <li>Vídeo simples detectado pelo popup</li>
-      <li>Velocidade aplicável (1.25x, 1.5x, 2x)</li>
-      <li>Botão "Voltar a 1x" funciona</li>
-      <li>Vídeo dominante selecionado corretamente</li>
-      <li>Overlay aparece ao mudar velocidade</li>
-      <li>Atalhos Alt+Shift+↑/↓/0 funcionam</li>
-      <li>Aviso de live aparece no simulador</li>
-      <li>Opções "Voltar a 1x" e "Aplicar mesmo assim" funcionam</li>
-      <li>Modo persistente pede permissão</li>
-      <li>Permissão pode ser concedida e revogada</li>
-      <li>DNR bloqueia domínios da lista seed</li>
-      <li>customAllow vence bloqueio</li>
-      <li>pausedSites libera requisições</li>
-      <li>Sessões de abas preservadas</li>
-    </ul>
-    <button id="export-checklist">Exportar checklist</button>
-  </section>
-
-  <section class="test-section">
-    <h2>📊 Estado do Vídeo (debug)</h2>
-    <pre id="debug-state" style="background: #1a1a1a; color: #22c55e; padding: 1rem; border-radius: 4px; overflow-x: auto; font-size: 0.8rem;">Aguardando interação...</pre>
-  </section>
-
-  <script>
-    (function () {
-      const liveVideo = document.getElementById('live-video');
-      const liveStatus = document.getElementById('live-status');
-      const debugState = document.getElementById('debug-state');
-      const checklist = document.getElementById('checklist');
-      let originalDuration = 0;
-      let originalSeekable = null;
-
-      // Fixture local para reproduzir players que reescrevem a taxa e trocam o elemento.
-      window.tabHarborHostileFixture = {
-        armOneShotRewrite(video = document.querySelector('video')) {
-          if (!video) return false;
-          let armed = true;
-          const descriptor = Object.getOwnPropertyDescriptor(video, 'playbackRate') || Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'playbackRate');
-          Object.defineProperty(video, 'playbackRate', {
-            configurable: true,
-            get: () => descriptor?.get ? descriptor.get.call(video) : video.__tabHarborRate ?? 1,
-            set: (value) => {
-              if (descriptor?.set) descriptor.set.call(video, value);
-              else video.__tabHarborRate = Number(value);
-              if (armed && Number(value) !== 1) {
-                armed = false;
-                queueMicrotask(() => {
-                  if (descriptor?.set) descriptor.set.call(video, 1);
-                  else video.__tabHarborRate = 1;
-                  video.dispatchEvent(new Event('ratechange'));
-                });
-              }
-            },
-          });
-          return true;
-        },
-        replaceVideo(video = document.querySelector('video')) {
-          if (!video?.parentNode) return false;
-          const replacement = video.cloneNode(true);
-          replacement.removeAttribute('id');
-          video.replaceWith(replacement);
-          return true;
-        },
-      };
-
-      function updateDebug() {
-        const videos = [...document.querySelectorAll('video')].map((v, i) => ({
-          index: i,
-          src: v.currentSrc || v.querySelector('source')?.src || 'sem-src',
-          duration: v.duration,
-          readyState: v.readyState,
-          currentTime: v.currentTime,
-          playbackRate: v.playbackRate,
-          paused: v.paused,
-          seekable: v.seekable?.length ? { start: v.seekable.start(0), end: v.seekable.end(0) } : null,
-          videoWidth: v.videoWidth,
-          videoHeight: v.videoHeight
-        }));
-        const dominant = [...document.querySelectorAll('video')].sort((a, b) => {
-          const ar = a.getBoundingClientRect();
-          const br = b.getBoundingClientRect();
-          return (br.width * br.height) - (ar.width * ar.height);
-        })[0];
-        debugState.textContent = JSON.stringify({
-          timestamp: new Date().toISOString(),
-          videoCount: videos.length,
-          dominantIndex: dominant ? [...document.querySelectorAll('video')].indexOf(dominant) : -1,
-          videos
-        }, null, 2);
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Página de teste de vídeo</title>
+  </head>
+  <body>
+    <h1>Página de teste de vídeo</h1>
+    <p>Usada pela suíte <code>tests/e2e-cdp.mjs</code> e para testar à mão. Os botões imitam sites difíceis.</p>
+    <p><video id="main" width="480" height="270" controls src="fixtures/silence.wav"></video></p>
+    <p>
+      <button id="replace">Trocar o elemento de vídeo</button>
+      <button id="rewrite">O site volta a 1x uma vez</button>
+      <button id="insist">O site insiste em 1x</button>
+      <button id="picture">Usar captura em tempo real</button>
+      <button id="endless">Usar vídeo sem fim declarado, como uma transmissão</button>
+    </p>
+    <div id="frames"></div>
+    <script>
+      const player = () => document.querySelector("video");
+      const on = (id, action) => document.getElementById(id).addEventListener("click", action);
+      const query = new URLSearchParams(location.search);
+      if (query.has("src")) player().src = query.get("src");
+      if (query.has("frame")) {
+        player().remove();
+        const frame = document.createElement("iframe");
+        frame.src = query.get("frame");
+        frame.width = 560;
+        frame.height = 360;
+        document.getElementById("frames").append(frame);
       }
-
-      document.getElementById('simulate-live').addEventListener('click', () => {
-        Object.defineProperty(liveVideo, 'duration', { value: Infinity, writable: true, configurable: true });
-        liveVideo.dispatchEvent(new Event('durationchange'));
-        liveVideo.dispatchEvent(new Event('loadedmetadata'));
-        liveStatus.textContent = '✓ Simulação ativa: duration = Infinity';
-        liveStatus.style.color = '#dc2626';
-        updateDebug();
+      if (query.has("shadow")) {
+        const host = document.createElement("test-player");
+        host.attachShadow({ mode: query.get("shadow") }).append(player());
+        document.getElementById("frames").append(host);
+      }
+      on("replace", () => {
+        const next = player().cloneNode();
+        player().replaceWith(next);
       });
-
-      document.getElementById('reset-live').addEventListener('click', () => {
-        liveVideo.load();
-        liveStatus.textContent = '✓ Resetado para comportamento normal';
-        liveStatus.style.color = '#166534';
-        updateDebug();
+      on("rewrite", () => { player().playbackRate = 1; });
+      on("insist", () => player().addEventListener("ratechange", (event) => { if (event.target.playbackRate !== 1) event.target.playbackRate = 1; }));
+      const capture = () => {
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        let tone = 0;
+        setInterval(() => { context.fillStyle = `hsl(${tone += 5} 70% 50%)`; context.fillRect(0, 0, canvas.width, canvas.height); }, 50);
+        return canvas.captureStream(20);
+      };
+      on("picture", () => {
+        player().removeAttribute("src");
+        player().muted = true;
+        player().srcObject = capture();
+        player().play();
       });
-
-      liveVideo.addEventListener('loadedmetadata', updateDebug);
-      liveVideo.addEventListener('durationchange', updateDebug);
-      liveVideo.addEventListener('play', updateDebug);
-      liveVideo.addEventListener('pause', updateDebug);
-      liveVideo.addEventListener('ratechange', updateDebug);
-
-      document.querySelectorAll('video').forEach(v => {
-        v.addEventListener('loadedmetadata', updateDebug);
-        v.addEventListener('play', updateDebug);
-        v.addEventListener('pause', updateDebug);
+      // Como as transmissões de verdade: MediaSource com duração infinita.
+      on("endless", () => {
+        const recorder = new MediaRecorder(capture());
+        recorder.ondataavailable = async ({ data }) => {
+          const source = new MediaSource();
+          player().src = URL.createObjectURL(source);
+          await new Promise((resolve) => { source.onsourceopen = resolve; });
+          const buffer = source.addSourceBuffer(data.type);
+          buffer.appendBuffer(await data.arrayBuffer());
+          await new Promise((resolve) => { buffer.onupdateend = resolve; });
+          source.duration = Infinity;
+        };
+        recorder.start();
+        setTimeout(() => recorder.stop(), 600);
       });
-
-      document.getElementById('export-checklist').addEventListener('click', () => {
-        const items = [...checklist.querySelectorAll('li')].map(li => li.textContent.replace(/^[☐✓✗]\s*/, ''));
-        const blob = new Blob([items.map((t, i) => `${i + 1}. ${t}`).join('\n')], { type: 'text/plain' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'tab-harbor-checklist.txt';
-        link.click();
-      });
-
-      setTimeout(updateDebug, 1000);
-    })();
-  </script>
-</body>
+    </script>
+  </body>
 </html>

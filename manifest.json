@@ -1,12 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "Tab Harbor — Ferramentas do navegador",
-  "version": "1.2.0",
-  "description": "Gerencie abas, controle vídeos e bloqueie domínios de anúncios no navegador.",
-  "minimum_chrome_version": "116",
+  "name": "Tab Harbor",
+  "version": "2.0.0",
+  "description": "Organiza abas, guarda sessões com cópia automática, controla a velocidade dos vídeos e bloqueia anúncios conhecidos.",
+  "minimum_chrome_version": "123",
   "permissions": [
     "tabs",
+    "tabGroups",
+    "sessions",
     "storage",
+    "alarms",
+    "favicon",
     "scripting",
     "activeTab",
     "declarativeNetRequest",
@@ -30,12 +34,61 @@
       "48": "icons/icon48.png"
     }
   },
-  "options_page": "options.html",
   "side_panel": {
     "default_path": "sidepanel.html"
   },
   "optional_host_permissions": [
     "http://*/*",
     "https://*/*"
-  ]
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      }
+    },
+    "video-faster": {
+      "suggested_key": {
+        "default": "Alt+Shift+Up"
+      },
+      "description": "Vídeo: mais rápido"
+    },
+    "video-slower": {
+      "suggested_key": {
+        "default": "Alt+Shift+Down"
+      },
+      "description": "Vídeo: mais devagar"
+    },
+    "video-reset": {
+      "suggested_key": {
+        "default": "Alt+Shift+0"
+      },
+      "description": "Vídeo: velocidade normal"
+    },
+    "video-pip": {
+      "description": "Vídeo: janela flutuante"
+    },
+    "video-back": {
+      "description": "Vídeo: voltar 10 segundos"
+    },
+    "video-forward": {
+      "description": "Vídeo: avançar 10 segundos"
+    },
+    "save-session": {
+      "description": "Salvar as abas desta janela"
+    },
+    "close-duplicates": {
+      "description": "Fechar abas duplicadas"
+    },
+    "undo-close": {
+      "description": "Reabrir abas fechadas"
+    },
+    "group-by-site": {
+      "description": "Agrupar abas por site"
+    }
+  }
 }

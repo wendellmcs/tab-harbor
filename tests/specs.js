@@ -9,7 +9,9 @@
   function test(name, callback) {
     const item = document.createElement("li");
     results.append(item);
-    pending.push(Promise.resolve().then(callback).then(() => {
+    // Sem prazo, um teste que nunca termina deixaria a página sem resumo e sem dizer qual foi.
+    const late = new Promise((_, reject) => setTimeout(reject, 3000, new Error("não terminou em 3 s")));
+    pending.push(Promise.race([Promise.resolve().then(callback), late]).then(() => {
       passed += 1;
       item.className = "ok";
       item.textContent = `OK — ${name}`;
@@ -93,20 +95,11 @@
     equal(value.videoSpeed.perSite["example.com"].rate, 4, "rate limitado");
     equal(value.videoSpeed.perSite["ok.test"].rate, 1, "rate inválido cai no default");
     equal(value.videoSpeed.perSite["ok.test"].enabled, false, "enabled");
-    equal(value.videoSpeed.perSite["ok.test"].livePolicy, "suggest", "livePolicy");
+    equal(value.videoSpeed.perSite["ok.test"].livePolicy, undefined, "política inválida não vira regra do site");
   });
   test("mescla colisão canônica de perSite sem apagar campos", () => {
     const value = TabHarborSettings.migrate({ videoSpeed: { perSite: { "WWW.Example.com": { rate: 2 }, "example.com": { enabled: false } } } });
-    equal(value.videoSpeed.perSite["example.com"], { rate: 2, enabled: false, livePolicy: "suggest" }, "colisão");
-  });
-  test("sanitiza sessões e conta registros inválidos", () => {
-    const result = TabHarborSessions.sanitizeSessions([
-      { id: "ok", name: "Válida", createdAt: 1, tabs: [{ url: "https://example.com" }, { url: "chrome://settings" }] },
-      { id: "bad", name: "", tabs: [{ url: "https://example.com" }] },
-    ]);
-    equal(result.sessions[0].tabs.length, 1, "URL restaurável");
-    equal(TabHarborSessions.validUrl("file:///tmp/local.html"), false, "file não restaurável");
-    equal(result.ignored, 1, "sessão inválida");
+    equal(value.videoSpeed.perSite["example.com"], { rate: 2, enabled: false }, "colisão");
   });
   test("serializa escritas de settings (updateStorage)", async () => {
     const data = {};
@@ -175,9 +168,6 @@
     equal(TabHarborVideo.livePolicyFor({ livePolicy: "ignore", perSite: {} }, "a.test"), "ignore", "global");
     equal(TabHarborVideo.livePolicyFor({}, "a.test"), "suggest", "default");
   });
-  test("formatSignals traduz códigos para PT", () => {
-    equal(TabHarborVideo.formatSignals(["sliding-window", "desconhecido"]), "janela seekable deslizando, desconhecido", "sinais");
-  });
 
   // --- DNR ---
   test("gera regra de bloqueio", () => { const rules = TabHarborDnr.buildRules({ domains: ["ads.example.com"], enabled: true }); equal(rules[rules.length - 1].action.type, "block", "DNR"); });
@@ -208,6 +198,175 @@
     const first = [{ id: 2, priority: 1, action: { type: "block" }, condition: { requestDomains: ["a.test"] } }];
     const second = [{ condition: { requestDomains: ["a.test"] }, action: { type: "block" }, priority: 1, id: 2 }];
     equal(TabHarborDnr.rulesSignature(first), TabHarborDnr.rulesSignature(second), "assinatura");
+  });
+
+  // --- 2.0: configurações ---
+  test("schema 3 descarta o suggest automático e mantém política escolhida", () => {
+    const old = { schemaVersion: 2, videoSpeed: { livePolicy: "ignore", rememberPerSite: true, perSite: { "a.test": { rate: 2, enabled: true, livePolicy: "suggest" }, "b.test": { rate: 2, enabled: true, livePolicy: "reset" } } } };
+    const value = TabHarborSettings.migrate(old).videoSpeed;
+    equal(value.perSite["a.test"], { rate: 2, enabled: true }, "suggest herdado");
+    equal(value.perSite["b.test"].livePolicy, "reset", "política explícita");
+    equal(TabHarborVideo.livePolicyFor(value, "a.test"), "ignore", "global volta a valer");
+    ok(!("rememberPerSite" in value), "opção sem efeito removida");
+    const again = TabHarborSettings.migrate({ schemaVersion: 3, videoSpeed: { perSite: { "a.test": { rate: 2, livePolicy: "suggest" } } } });
+    equal(again.videoSpeed.perSite["a.test"].livePolicy, "suggest", "suggest explícito no schema 3");
+  });
+  test("migrar duas vezes dá o mesmo resultado", () => {
+    const once = TabHarborSettings.migrate({ general: { theme: "dark", badgeMode: "total" }, videoSpeed: { presets: [2, 1, 2, 99, "x"], perSite: { "a.test": { rate: 3 } } } });
+    equal(TabHarborSettings.migrate(once), once, "idempotência");
+    equal(once.videoSpeed.presets, [1, 2], "predefinições");
+    equal(once.general.theme, "dark", "tema");
+    equal(once.general.badgeMode, "total", "indicador");
+  });
+  test("opções gerais inválidas voltam ao padrão", () => {
+    const value = TabHarborSettings.migrate({ general: { theme: "roxo", autosave: "x", autosaveMinutes: 0 }, videoSpeed: { presets: [] } });
+    equal([value.general.theme, value.general.autosave, value.general.autosaveMinutes, value.videoSpeed.presets], ["auto", true, 1, [1]], "general");
+  });
+
+  // --- 2.0: endereços e busca ---
+  test("hostOf só reconhece páginas da web", () => {
+    equal(["https://www.A.test/x", "chrome://settings", "file:///x", "lixo"].map(TabHarborUrl.hostOf), ["a.test", "", "", ""], "hostOf");
+  });
+  test("originsFor cobre só o site", () => {
+    equal(TabHarborUrl.originsFor("www.a.test"), ["https://a.test/*", "http://a.test/*", "https://www.a.test/*", "http://www.a.test/*"], "domínio");
+    equal(TabHarborUrl.originsFor("127.0.0.1"), ["https://127.0.0.1/*", "http://127.0.0.1/*"], "IP");
+    equal(TabHarborUrl.originsFor("localhost"), ["https://localhost/*", "http://localhost/*"], "localhost");
+    equal(TabHarborUrl.originsFor("*"), [], "curinga recusado");
+    equal(TabHarborUrl.originsFor("chrome://x"), [], "inválido");
+  });
+  const list = [
+    { id: 1, index: 0, title: "Música ao vivo", url: "https://video.test/a", audible: true, lastAccessed: 3, pinned: true },
+    { id: 2, index: 1, title: "Relatório 10", url: "https://docs.test/10", lastAccessed: 1 },
+    { id: 3, index: 2, title: "Relatório 9", url: "https://docs.test/9", lastAccessed: 9, discarded: true },
+    { id: 4, index: 3, title: "Ágata", url: "https://a.test/video.test", lastAccessed: 5 },
+  ];
+  const ids = (tabs) => tabs.map((tab) => tab.id);
+  test("busca ignora acento, exige todas as palavras e exclui com menos", () => {
+    equal(ids(TabHarborTabs.searchTabs(list, "musica VIVO")), [1], "acento");
+    equal(ids(TabHarborTabs.searchTabs(list, "relatorio -9")), [2], "exclusão");
+    equal(ids(TabHarborTabs.searchTabs(list, "site:video.test")), [1], "site");
+    equal(ids(TabHarborTabs.searchTabs(list, '"relatorio 9"')), [3], "frase");
+    equal(ids(TabHarborTabs.searchTabs(list, "   ")), [1, 2, 3, 4], "vazia");
+  });
+  test("filtros e ordenação", () => {
+    equal(["audible", "pinned", "suspended", "duplicates", "inventado"].map((name) => ids(TabHarborTabs.filterTabs(list, name)).length), [1, 1, 1, 0, 4], "filtros");
+    equal(TabHarborTabs.sortedIds(list, "title"), [4, 3, 2], "título com números");
+    equal(TabHarborTabs.sortedIds(list, "site"), [4, 2, 3], "site");
+    equal(TabHarborTabs.sortedIds(list, "recent"), [3, 4, 2], "recentes");
+  });
+
+  // --- 2.0: sessões ---
+  test("converte sessões da 1.x sem perder páginas", () => {
+    const old = [{ id: "s1", name: "Trabalho", createdAt: 5, tabs: [{ url: "https://a.test/", title: "A" }, { url: "chrome://settings", title: "Conf" }] }, { id: "x", tabs: [] }, null];
+    const { sessions, ignored } = TabHarborSessions.sanitizeSessions(old);
+    equal(ignored, 2, "ignoradas");
+    equal(sessions[0], { id: "s1", name: "Trabalho", kind: "manual", createdAt: 5, windows: [{ tabs: [{ url: "https://a.test/", title: "A" }, { url: "chrome://settings", title: "Conf" }], groups: [] }] }, "v2");
+    equal([TabHarborSessions.countTabs(sessions[0]), TabHarborSessions.countRestorable(sessions[0])], [2, 1], "contagens");
+    equal(TabHarborSessions.sanitizeSessions(sessions).sessions, sessions, "idempotência");
+  });
+  test("ids repetidos ficam distintos e URLs perigosas não reabrem", () => {
+    const { sessions } = TabHarborSessions.sanitizeSessions([{ id: "a", tabs: [{ url: "https://a.test" }] }, { id: "a", tabs: [{ url: "https://b.test" }] }]);
+    ok(sessions[0].id !== sessions[1].id, "id");
+    equal(["javascript:alert(1)", "file:///x", "data:text/html,x", "https://a.test"].map(TabHarborSessions.validUrl), [false, false, false, true], "esquemas");
+  });
+  test("captura janelas com ordem, fixação e grupos", () => {
+    const { windows, dropped } = TabHarborSessions.captureWindows([
+      { windowId: 2, index: 0, url: "https://c.test/", groupId: -1 },
+      { windowId: 1, index: 1, url: "https://b.test/", groupId: 7, title: "B" },
+      { windowId: 1, index: 0, url: "https://a.test/", pinned: true, groupId: -1, title: "A" },
+      { windowId: 3, index: 0, url: "https://segredo.test/", incognito: true, groupId: -1 },
+    ], [{ id: 7, title: "Trabalho", color: "blue", collapsed: true }]);
+    equal(windows, [
+      { tabs: [{ url: "https://a.test/", title: "A", pinned: true }, { url: "https://b.test/", title: "B", group: 0 }], groups: [{ title: "Trabalho", color: "blue", collapsed: true }] },
+      { tabs: [{ url: "https://c.test/", title: "" }], groups: [] },
+    ], "janelas");
+    equal(dropped, 0, "nada de fora: aba anônima não conta");
+  });
+  test("cópia automática pula repetição e guarda as últimas", () => {
+    const make = (index, kind = "auto") => TabHarborSessions.sanitizeSession({ id: `${kind}${index}`, kind, createdAt: index + 1, tabs: [{ url: `https://a.test/${index}` }] });
+    let sessions = [make(0, "manual")];
+    for (let index = 0; index < 15; index += 1) sessions = TabHarborSessions.addAuto(sessions, make(index));
+    equal(sessions.filter((item) => item.kind === "auto").length, TabHarborSessions.MAX_AUTO, "limite");
+    equal(sessions.at(-1).id, "manual0", "manual preservada");
+    ok(TabHarborSessions.addAuto(sessions, { ...make(14), id: "outra" }) === sessions, "igual não grava");
+  });
+  test("limite de sessões salvas avisa em vez de apagar", () => {
+    const full = Array.from({ length: TabHarborSessions.MAX_MANUAL }, (_, index) => ({ id: String(index), kind: "manual" }));
+    let message = "";
+    try { TabHarborSessions.addManual(full, {}); } catch (error) { message = error.message; }
+    ok(message.includes("Limite"), "recusa");
+  });
+
+  // --- 2.0: textos ---
+  test("formata tempo, taxa, plural e data relativa", () => {
+    const format = TabHarborFormat;
+    equal([5, 65, 3725, Infinity, NaN].map(format.formatTime), ["0:05", "1:05", "1:02:05", "--:--", "--:--"], "tempo");
+    equal(format.formatRate(1.25), "1,25x", "taxa");
+    equal([0, 1, 2].map((count) => format.plural(count, "aba", "abas")), ["0 abas", "1 aba", "2 abas"], "plural");
+    const now = Date.UTC(2026, 5, 15, 12);
+    equal([now + 5000, now - 5 * 60000, now - 3 * 3600000, now - 86400000].map((time) => format.formatAgo(time, now)), ["agora", "há 5 minutos", "há 3 horas", "ontem"], "relativa");
+    ok(/2026/.test(format.formatAgo(now - 30 * 86400000, now)), "absoluta depois de 7 dias");
+  });
+
+  // --- 2.0: limites e entradas estranhas ---
+  test("data inválida não vira erro na tela", () => {
+    equal([TabHarborFormat.formatDate(NaN), TabHarborFormat.formatAgo(undefined), TabHarborFormat.formatAgo(9e15)], ["data desconhecida", "data desconhecida", "data desconhecida"], "datas");
+  });
+  test("ontem é dia do calendário, não 24 horas", () => {
+    const now = new Date(2026, 5, 15, 1).getTime();
+    equal([new Date(2026, 5, 14, 0, 30), new Date(2026, 5, 13, 23)].map((date) => TabHarborFormat.formatAgo(date.getTime(), now)), ["ontem", "anteontem"], "dias");
+  });
+  test("www.com é um domínio; www.exemplo.com, não", () => {
+    equal(["www.com", "www.exemplo.com"].map(TabHarborUrl.canonicalHostname), ["www.com", "exemplo.com"], "www");
+    equal(TabHarborUrl.originsFor("www.com"), ["https://www.com/*", "http://www.com/*"], "origens");
+    equal(TabHarborUrl.originsFor(TabHarborUrl.canonicalHostname("www.www.exemplo.com")), ["https://www.www.exemplo.com/*", "http://www.www.exemplo.com/*"], "www repetido pede o próprio endereço");
+  });
+  test("site: só casa no começo de uma parte do endereço", () => {
+    const tabs = [{ id: 1, url: "https://netflix.com/" }, { id: 2, url: "https://www.x.com/" }, { id: 3, url: "https://m.x.com/" }];
+    equal(ids(TabHarborTabs.searchTabs(tabs, "site:x.com")), [2, 3], "subdomínio sim, pedaço de nome não");
+    equal(ids(TabHarborTabs.searchTabs(tabs, "site:www.x.com")), [2, 3], "www ignorado");
+    equal(ids(TabHarborTabs.searchTabs(tabs, "-site:x.com")), [1], "exclusão");
+    const more = [{ id: 1, url: "https://x.com.br/" }, { id: 2, url: "https://www.gov.br/" }, { id: 3, url: "https://t.com/" }, { id: 4, url: "https://youtube.com/" }];
+    const found = (query) => ids(TabHarborTabs.searchTabs(more, query));
+    equal([found("site:x.com"), found("site:t.co"), found("site:.gov.br"), found("site:you"), found("site:x.com.")], [[], [], [2], [4], []], "fim do domínio, ponto sobrando e nome incompleto");
+  });
+  test("velocidades prontas: corta na ordem escrita e respeita os limites", () => {
+    const presets = (value, extra) => TabHarborSettings.migrate({ videoSpeed: { presets: value, ...extra } }).videoSpeed.presets;
+    equal(presets([4, 3, 2, 1.5, 1.25, 1, 0.75, 0.5, 3.5]), [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4], "a nona fica de fora");
+    equal(presets([1], { min: 2 }), [2], "o padrão também cabe no limite");
+  });
+  test("só número ou texto com número vira configuração numérica", () => {
+    equal([true, null, [], "2", " "].map((value) => TabHarborSettings.clampNumber(value, 9, 1, 4)), [4, 4, 4, 2, 4], "tipos");
+    equal(TabHarborSettings.migrate({ videoSpeed: { min: 2, defaultRate: " " } }).videoSpeed.defaultRate, 2, "o padrão também cabe no limite");
+  });
+  test("clampRate: ausente é 1x; zero e negativo vão ao mínimo", () => {
+    equal([null, "", 0, -3].map((rate) => TabHarborVideo.clampRate(rate, { min: 0.5, max: 4 })), [1, 1, 0.5, 0.5], "taxas");
+    equal(TabHarborVideo.clampRate(0.01, {}), 0.1, "mínimo do navegador");
+    equal(TabHarborVideo.clampRate(2, { min: 20 }), 16, "máximo do navegador");
+  });
+  test("anúncio pequeno e mudo não ganha do vídeo principal pausado", () => {
+    const fake = (name, width, paused, muted) => ({ name, paused, muted, ended: false, getBoundingClientRect: () => ({ width, height: 100 }) });
+    const winner = (...videos) => TabHarborVideo.dominantVideo(videos).name;
+    equal(winner(fake("anúncio", 100, false, true), fake("principal", 1000, true, false)), "principal", "mudo pequeno");
+    equal(winner(fake("parado", 1000, true, false), fake("mudo", 900, false, true)), "mudo", "mudo de tamanho parecido");
+    equal(winner(fake("parado", 1000, true, false), fake("com som", 10, false, false)), "com som", "som vence");
+    equal(winner({ ...fake("anúncio", 100, false, false), volume: 0 }, fake("principal", 1000, true, false)), "principal", "volume zero é mudo");
+    equal(TabHarborVideo.dominantVideo([]), null, "sem vídeo");
+  });
+  test("páginas que não cabem na sessão são contadas", () => {
+    const { sessions, ignored, dropped } = TabHarborSessions.sanitizeSessions([{ id: "a", tabs: [{ url: "https://a.test/" }, { url: `https://a.test/${"x".repeat(9000)}` }, null] }]);
+    equal([sessions.length, ignored, dropped], [1, 0, 2], "contagem");
+    const long = `https://a.test/${"x".repeat(8177)} ${"x".repeat(900)}`;
+    const captured = TabHarborSessions.captureWindows([{ windowId: 1, index: 0, url: "https://a.test/" }, { windowId: 1, index: 1, url: long }]);
+    equal([captured.windows[0].tabs.length, captured.dropped], [1, 1], "endereço longo sai inteiro e é contado ao salvar");
+  });
+  test("nome cortado não termina com meio emoji", () => {
+    const [name, again] = [`${"a".repeat(119)}😀`, `${"a".repeat(119)} b`].map((value) => TabHarborSessions.sanitizeSession({ name: value, tabs: [{ url: "https://a.test/" }] }).name);
+    equal([name, again], ["a".repeat(119), "a".repeat(119)], "corte");
+  });
+  test("data de sessão que não existe vira a data de agora", () => {
+    const { createdAt } = TabHarborSessions.sanitizeSession({ createdAt: 9e15, tabs: [{ url: "https://a.test/" }] });
+    ok(Math.abs(Date.now() - createdAt) < 5000, "createdAt");
   });
 
   Promise.all(pending).then(() => {

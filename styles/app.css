@@ -1,0 +1,126 @@
+/* Popup e painel lateral. O popup mede 11 x 15 módulos de 40 px (440 x 600). */
+body[data-surface="popup"] { width: calc(var(--control-lg) * 11); height: calc(var(--control-lg) * 15); }
+body[data-surface="panel"] { height: 100vh; }
+#app { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+
+/* Só aparece se a tela demorar mais de um segundo: aí algo deu errado. */
+.boot { margin: auto; padding: var(--space-4); max-width: 38ch; color: var(--text-2); text-align: center; animation: boot 1s step-end; }
+@keyframes boot { from { opacity: 0; } }
+
+.top { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-3) var(--space-2) var(--space-2) var(--space-3); }
+.search { position: relative; flex: 1; min-width: 0; }
+.search-mark { position: absolute; left: var(--space-3); top: 0; bottom: 0; display: grid; place-items: center; color: var(--accent); pointer-events: none; }
+.search input { width: 100%; height: var(--control-lg); padding: 0 var(--space-2h) 0 var(--space-8); border: thin solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); font-size: var(--text-input); }
+.search input::placeholder { color: var(--text-2); opacity: 1; }
+.search input:focus-visible { outline-offset: 0; }
+.search input::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
+
+.nav { display: flex; padding: 0 var(--space-2); border-bottom: var(--line); }
+.nav-item { display: flex; align-items: center; justify-content: center; gap: var(--space-1h); flex: 1 1 0; min-width: 0; min-height: var(--control-lg); padding: 0 var(--space-1); border: 0; border-bottom: var(--space-0) solid transparent; background: transparent; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.nav-item .icon { width: var(--icon-sm); height: var(--icon-sm); }
+.nav-item b { font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nav-item b:empty { display: none; }
+.nav-item[aria-current] { border-bottom-color: var(--accent); color: var(--text); }
+.nav-item[aria-current] .icon { color: var(--accent); }
+.nav-item:focus-visible { outline-offset: calc(var(--space-0) * -1); border-radius: var(--radius-sm); }
+
+.main { flex: 1; min-height: 0; }
+.section { display: flex; flex-direction: column; height: 100%; }
+.list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-2) var(--space-2) var(--space-4); scrollbar-width: thin; }
+.list > .card + * { margin-top: var(--space-2); }
+.list > .note { padding: 0 var(--space-1) var(--space-3); }
+.toolbar { display: flex; align-items: start; gap: var(--space-2); padding: var(--space-1) var(--space-2) 0 var(--space-2); }
+.toolbar .chips { flex: 1; flex-wrap: wrap; min-width: 0; padding: var(--space-1); }
+
+.group { content-visibility: auto; contain-intrinsic-size: auto calc(var(--control-lg) * 4); }
+.group + .group { margin-top: var(--space-2); }
+.group-title { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); color: var(--text-2); font-size: var(--text-xs); font-weight: 600; overflow-wrap: anywhere; }
+.group-title span { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.row { position: relative; display: flex; align-items: center; border-radius: var(--radius-sm); }
+.row-main { display: flex; align-items: center; gap: var(--space-2h); flex: 1; min-width: 0; min-height: var(--control-lg); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; cursor: pointer; }
+.row-main:focus-visible { outline-offset: calc(var(--space-0) * -1); }
+.row-main > .icon { width: var(--icon-sm); height: var(--icon-sm); color: var(--text-2); }
+.row-main[aria-expanded] > .icon { transition: transform .15s ease; }
+.row-main[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+.row-text { display: grid; flex: 1; min-width: 0; }
+.row-title, .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-title { font-size: var(--text-sm); font-weight: 500; line-height: 1.35; }
+.row-sub { color: var(--text-2); font-size: var(--text-xs); line-height: 1.35; }
+.row.is-active, .row.is-selected { background: var(--accent-dim); }
+.row.is-active .row-title { font-weight: 700; }
+.row.is-suspended .favicon { opacity: .5; }
+.row.is-target { background: var(--surface-2); box-shadow: inset var(--space-0) 0 0 var(--accent); }
+.row .btn-icon { width: var(--control-sm); min-height: var(--control-sm); }
+.row .btn-icon:last-child { margin-right: var(--space-1h); }
+.row .is-lit { color: var(--accent); }
+.row-action { opacity: 0; }
+.row:hover .row-action, .row:focus-within .row-action, .row-action[aria-expanded="true"] { opacity: 1; }
+/* No toque, a caixa invisível não pode ficar na frente do ícone: a seleção começa pelo menu da linha. */
+@media (hover: none) {
+  .row-action { opacity: 1; }
+  .list:not(.is-selecting) .row-check { pointer-events: none; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:not(.is-active, .is-selected):hover { background: var(--surface-2); }
+  .row .btn-icon:hover { background: var(--border); }
+}
+
+/* A caixa de seleção ocupa o lugar do ícone do site quando faz falta. O desenho é menor que a área de clique. */
+.row-check { appearance: none; position: absolute; z-index: 1; left: var(--space-1); display: grid; place-items: center; width: var(--target); height: var(--target); margin: 0; border-radius: var(--radius-sm); opacity: 0; cursor: pointer; }
+.row-check::before { content: ""; width: var(--icon-sm); height: var(--icon-sm); border: thin solid var(--border-strong); border-radius: calc(var(--radius-sm) / 2); background: var(--surface); color: var(--accent-ink); font-size: var(--text-xs); font-weight: 700; line-height: 1.2; text-align: center; }
+.row-check:checked::before { content: "✓"; border-color: var(--accent); background: var(--accent); }
+.row-check:focus-visible, .is-selecting .row-check { opacity: 1; }
+.is-selecting .favicon, .row-check:focus-visible ~ .row-main .favicon { visibility: hidden; }
+/* Só onde existe ponteiro: no toque, a linha tocada continua "com o mouse em cima" e mostraria uma caixa que não responde. */
+@media (hover: hover) {
+  .row:hover .row-check { opacity: 1; }
+  .row:hover .row-check ~ .row-main .favicon { visibility: hidden; }
+}
+
+.dot { display: inline-block; width: var(--space-2); height: var(--space-2); margin-right: var(--space-1h); border-radius: 50%; background: #8a939b; }
+.dot[data-color="blue"] { background: #3b82f6; }
+.dot[data-color="red"] { background: #ef4444; }
+.dot[data-color="yellow"] { background: #eab308; }
+.dot[data-color="green"] { background: #22c55e; }
+.dot[data-color="pink"] { background: #ec4899; }
+.dot[data-color="purple"] { background: #a855f7; }
+.dot[data-color="cyan"] { background: #06b6d4; }
+.dot[data-color="orange"] { background: #f97316; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1h); padding: var(--space-2) var(--space-3); border-top: var(--line); background: var(--surface); }
+.bar > .btn:not(.btn-icon) { flex: 1 1 auto; min-width: 0; }
+.bar .btn span { overflow: hidden; text-overflow: ellipsis; }
+.bar-count { flex: 1; font-size: var(--text-sm); white-space: nowrap; }
+
+.save { display: flex; flex-wrap: wrap; gap: var(--space-1h); padding: var(--space-3) var(--space-3) var(--space-2); }
+.save .btn { flex: 1 1 auto; }
+.session-open.btn { min-height: var(--control-sm); padding: 0 var(--space-2h); }
+.saved-tabs { padding: 0 var(--space-2) var(--space-2) var(--space-6); }
+.saved-tab { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--control-sm); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; font-size: var(--text-xs); text-align: left; cursor: pointer; }
+.saved-tab span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-tab .icon { width: var(--icon-sm); height: var(--icon-sm); color: var(--text-2); }
+.saved-tab:hover:not(:disabled) { background: var(--surface-2); }
+.saved-tab:disabled { color: var(--text-2); cursor: not-allowed; }
+
+.now { overflow: hidden; font-size: var(--text-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.timeline { display: flex; align-items: center; gap: var(--space-2); color: var(--text-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.transport, .rate { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+.play { width: var(--control-lg); min-height: var(--control-lg); border-radius: 50%; }
+.play .icon { width: var(--icon); height: var(--icon); }
+.rate { gap: var(--space-6); }
+.rate .btn-icon { width: var(--control-lg); min-height: var(--control-lg); border-color: var(--border); }
+.rate-value { min-width: 4.2ch; font-size: var(--text-xl); font-weight: 650; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.line-label { display: flex; flex: 1 0 auto; align-items: center; gap: var(--space-2); font-weight: 600; }
+.line-label .icon { width: var(--icon-sm); height: var(--icon-sm); color: var(--text-2); }
+.line .range { flex: 1 1 16ch; }
+.line output { min-width: 4.5ch; text-align: right; font-variant-numeric: tabular-nums; }
+.card > small { color: var(--text-2); font-size: var(--text-xs); }
+
+/* Painel lateral estreito: sem ícones no menu, e cada rótulo em uma linha só dele. */
+@media (max-width: 48ch) {
+  .nav-item .icon { display: none; }
+  .line-label { flex-basis: 100%; }
+  .line .btn:not(.btn-icon), .card > .actions .btn { flex: 1 1 auto; }
+}
