@@ -72,6 +72,13 @@ const select = async (page, ids) => {
     await page.key(" ");
   }
 };
+// Fecha as abas do teste mesmo se ele falhar: uma janela sobrando faria outros testes falharem também.
+const tidy = (browser, part, action) => async () => {
+  try { await action(); } finally {
+    const ids = (await tabsOf(browser, part)).map((tab) => tab.id);
+    if (ids.length) await browser.worker.eval(`chrome.tabs.remove(${JSON.stringify(ids)}).then(() => true)`);
+  }
+};
 const scripts = (browser) => browser.worker.eval("scheduleVideoSync().then(() => chrome.scripting.getRegisteredContentScripts()).then((items) => items.length)");
 async function rowMenu(page, tabId, item) {
   await settle(page);
@@ -452,7 +459,7 @@ async function basic(browser, test) {
     await ui.until("!document.querySelector('#search').value", "busca limpa");
   });
 
-  await test("sessão guarda fixadas e grupos, e reabre igual", async () => {
+  await test("sessão guarda fixadas e grupos, e reabre igual", tidy(browser, "?peca", async () => {
     const { windowId } = await browser.worker.eval(`chrome.windows.create({ url: ${JSON.stringify([blank("peca1"), blank("peca2"), blank("peca3")])} }).then(async (created) => {
       const tabs = await chrome.tabs.query({ windowId: created.id });
       await chrome.tabs.update(tabs[0].id, { pinned: true });
@@ -471,23 +478,22 @@ async function basic(browser, test) {
     equal(tabs[1].groupId, tabs[2].groupId);
     const group = await browser.worker.eval(`chrome.tabGroups.get(${tabs[1].groupId})`);
     deepEqual([group.title, group.color], ["Estudo", "purple"]);
-    await closeWindow(tabs[0].windowId);
-  });
+  }));
 
-  await test("sessão: fechar uma aba no meio da reabertura não embaralha as outras", async () => {
+  await test("sessão: fechar uma aba no meio da reabertura não embaralha as outras", tidy(browser, "?meio", async () => {
     const names = ["meio1", "meio2", "meio3"];
     const session = { id: "meio", name: "Meio", createdAt: 1, windows: [{ groups: [{ title: "G", color: "red" }], tabs: names.map((name, index) => ({ url: blank(name), ...(index === 1 ? { pinned: true } : { group: 0 }) })) }] };
     await browser.worker.eval(`TabHarborSessionsService.add({ sessions: [${JSON.stringify(session)}] }).then(() => true)`);
     const closesFirst = "async (options) => { const made = await real.call(chrome.windows, options); await chrome.tabs.remove(made.tabs[0].id); return made; }";
     await withStub("windows.create", closesFirst, "TabHarborSessionsService.open({ id: 'meio' })");
     const tabs = await tabsOf(browser, "?meio");
-    deepEqual(tabs.map((tab) => [tab.url.split("?")[1], tab.pinned, tab.groupId >= 0]), [["meio2", true, false], ["meio3", false, true]]);
+    deepEqual(tabs.map((tab) => [(tab.url || tab.pendingUrl).split("?")[1], tab.pinned, tab.groupId >= 0]), [["meio2", true, false], ["meio3", false, true]]);
     const refused = await withStub("tabs.group", "() => Promise.reject(new Error('recusado'))", "TabHarborSessionsService.open({ id: 'meio' })");
     deepEqual(refused, { partial: true, message: "3 abas abertas; 1 grupo não foi refeito." });
-    await browser.worker.eval("TabHarborSessionsService.remove({ id: 'meio' }).then(() => chrome.tabs.query({})).then((all) => chrome.tabs.remove(all.filter((tab) => (tab.url || tab.pendingUrl).includes('?meio')).map((tab) => tab.id))).then(() => true)");
-  });
+    await browser.worker.eval("TabHarborSessionsService.remove({ id: 'meio' }).then(() => true)");
+  }));
 
-  await test("sessão reaberta pela metade: o popup fica aberto para o aviso ser lido", async () => {
+  await test("sessão reaberta pela metade: o popup fica aberto para o aviso ser lido", tidy(browser, "?metade", async () => {
     const session = { id: "metade", name: "Metade", createdAt: 1, windows: [{ groups: [{ title: "G", color: "red" }], tabs: [{ url: blank("metade"), group: 0 }] }] };
     await browser.worker.eval(`TabHarborSessionsService.add({ sessions: [${JSON.stringify(session)}] }).then(() => true)`);
     await activate(browser, (await tabOf(browser, "test-page.html?src=long.wav")).id);
@@ -509,7 +515,7 @@ async function basic(browser, test) {
     const { windowId } = await until(() => tabOf(browser, "?metade"), "sessão reaberta");
     await browser.worker.until(`chrome.windows.get(${windowId}).then((item) => item.focused)`, "janela nova na frente");
     await browser.worker.eval(`chrome.windows.remove(${windowId}).then(() => TabHarborSessionsService.remove({ id: "metade" })).then(() => true)`);
-  });
+  }));
 
   await test("sessão: salvar pela tela, renomear, excluir e desfazer", async () => {
     await clear(ui, "#session-name", "Trabalho");

@@ -33,7 +33,9 @@ export function findBrowser(name) {
 
 // Um erro com fatal interrompe a espera: não adianta insistir com um navegador que já saiu.
 const fatal = (message) => Object.assign(new Error(message), { fatal: true });
-export async function until(check, message, timeout = 8000, interval = 60) {
+// As máquinas do GitHub são bem mais lentas. A espera acaba assim que a condição vale: a folga só atrasa quem falha.
+const PATIENCE = process.env.CI ? 30000 : 8000;
+export async function until(check, message, timeout = PATIENCE, interval = 60) {
   const deadline = Date.now() + timeout;
   let last;
   for (;;) {
