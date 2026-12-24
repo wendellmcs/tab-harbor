@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tab Harbor — Painel</title>
+    <link rel="stylesheet" href="sidepanel.css">
+  </head>
+  <body>
+    <main class="panel-shell">
+      <header class="header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V20"/><path d="M8 10.5h8"/><path d="M5 15c0 3.5 3.1 5.6 7 5.6s7-2.1 7-5.6"/><path d="M5 15v-2M19 15v-2"/></svg>
+          </span>
+          <div><h1>Tab Harbor</h1><p id="page-label">Ferramentas da aba ativa</p></div>
+        </div>
+        <button id="refresh" class="btn btn-icon" type="button" aria-label="Atualizar painel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>
+        </button>
+      </header>
+      <div id="status" class="status-bar" role="status" aria-live="polite"></div>
+      <section class="card" aria-labelledby="video-title">
+        <div class="card-heading"><h2 id="video-title">Velocidade do vídeo</h2><span id="video-state" class="pill">Não verificado</span></div>
+        <div id="live-notice" class="notice notice-warn" hidden><strong>Provável transmissão ao vivo.</strong><span id="live-reason"></span><div class="notice-actions"><button id="reset-live" class="btn btn-ghost" type="button">Voltar a 1x</button><button id="apply-live" class="btn btn-ghost" type="button">Aplicar mesmo assim</button></div></div>
+        <div class="rate-stepper">
+          <button id="rate-down" type="button" aria-label="Diminuir velocidade">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <output id="rate-value">1x</output>
+          <button id="rate-up" type="button" aria-label="Aumentar velocidade">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="rate-presets" role="group" aria-label="Velocidades predefinidas">
+          <button data-rate="1">1x</button><button data-rate="1.25">1,25x</button><button data-rate="1.5">1,5x</button><button data-rate="2">2x</button><button data-rate="3">3x</button>
+        </div>
+        <p id="video-help">Verifique a aba para localizar vídeos HTML5 visíveis.</p>
+        <div class="actions"><button id="scan-video" class="btn btn-primary btn-block" type="button">Verificar vídeos</button><button id="apply-video" class="btn btn-ghost" type="button">Aplicar</button></div>
+      </section>
+      <section class="card" aria-labelledby="privacy-title">
+        <div class="card-heading"><h2 id="privacy-title">Privacidade</h2><span id="adblock-state" class="pill">Desligado</span></div>
+        <label class="switch"><input id="adblock-toggle" type="checkbox"><span>Bloqueio básico de anúncios</span></label>
+        <label class="switch"><input id="pause-site" type="checkbox"><span>Pausar bloqueio neste site</span></label>
+        <p>O bloqueio usa DNR no navegador e não modifica o DNS do sistema.</p>
+        <button id="open-options" class="btn btn-ghost btn-block" type="button">Configurar domínios e preferências</button>
+      </section>
+    </main>
+    <script src="lib/url.js"></script>
+    <script src="lib/settings.js"></script>
+    <script src="lib/live-detect.js"></script>
+    <script src="lib/api.js"></script>
+    <script src="lib/format.js"></script>
+    <script src="lib/video-core.js"></script>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

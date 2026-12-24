@@ -1,0 +1,11 @@
+.DS_Store
+.claude/
+.sworn/
+.env
+.env.*
+node_modules/
+dist/
+tests/artifacts/
+# anotações pessoais, fora do repositório público
+PROMPTS.md
+MEDICAO.md

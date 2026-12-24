@@ -1,0 +1,10 @@
+@import url("styles/tokens.css");
+@import url("styles/controls.css");
+
+body { min-width: 260px; }
+.panel-shell { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.header .brand-mark { width: 36px; height: 36px; }
+.header .brand-mark svg { width: 19px; height: 19px; }
+.actions { display: flex; gap: var(--space-2); }
+.actions .btn-primary { flex: 1; }

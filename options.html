@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tab Harbor — Configurações</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main class="settings-shell">
+      <header class="page-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V20"/><path d="M8 10.5h8"/><path d="M5 15c0 3.5 3.1 5.6 7 5.6s7-2.1 7-5.6"/><path d="M5 15v-2M19 15v-2"/></svg>
+          </span>
+          <div><h1>Tab Harbor</h1><p>Configurações das ferramentas do navegador</p></div>
+        </div>
+        <span id="schema-label" class="version-label"></span>
+      </header>
+      <div id="status" class="status-bar" role="status" aria-live="polite"></div>
+      <form id="settings-form">
+        <section class="card" aria-labelledby="general-title">
+          <h2 id="general-title">Geral</h2>
+          <p>Escolha o indicador exibido no ícone da extensão.</p>
+          <label class="field">Indicador do badge
+            <select id="badge-mode"><option value="duplicates">Abas duplicadas</option><option value="none">Não mostrar</option></select>
+          </label>
+        </section>
+        <section class="card" aria-labelledby="video-title">
+          <h2 id="video-title">Velocidade de vídeo</h2>
+          <p>O controle é aplicado somente após uma ação explícita. A detecção de transmissão ao vivo é heurística.</p>
+          <div class="field-grid">
+            <label class="field">Velocidade padrão<input id="default-rate" type="number" min="0.1" max="4" step="0.05"></label>
+            <label class="field">Passo dos botões<input id="step" type="number" min="0.05" max="1" step="0.05"></label>
+            <label class="field">Mínimo<input id="min-rate" type="number" min="0.05" max="4" step="0.05"></label>
+            <label class="field">Máximo<input id="max-rate" type="number" min="0.1" max="16" step="0.05"></label>
+          </div>
+          <label class="switch"><input id="video-enabled" type="checkbox"><span>Ativar ferramentas de vídeo</span></label>
+          <label class="switch"><input id="persistent-video" type="checkbox"><span>Aplicar automaticamente em sites HTTP/HTTPS</span></label>
+          <p>O modo persistente precisa de acesso às páginas para observar vídeos. Deixe desligado para usar apenas o popup e o painel lateral após um clique.</p>
+          <label class="field">Política quando parecer transmissão ao vivo
+            <select id="live-policy"><option value="suggest">Sugerir e não aplicar automaticamente</option><option value="reset">Voltar a 1x</option><option value="ignore">Aplicar mesmo assim</option></select>
+          </label>
+          <label class="switch"><input id="show-overlay" type="checkbox"><span>Mostrar overlay quando o modo persistente estiver ativo</span></label>
+          <label class="switch"><input id="remember-per-site" type="checkbox"><span>Lembrar velocidade por site</span></label>
+          <label class="switch"><input id="fightback" type="checkbox"><span>Tentar manter a velocidade quando o site a altera</span></label>
+        </section>
+        <section class="card" aria-labelledby="adblock-title">
+          <h2 id="adblock-title">Bloqueio básico</h2>
+          <p>Usa regras DNR dentro do navegador; não modifica o DNS do Windows. A lista incluída é uma seed conservadora.</p>
+          <label class="switch"><input id="adblock-enabled" type="checkbox"><span>Ativar bloqueio de anúncios e rastreadores</span></label>
+          <label class="field">Domínios adicionais para bloquear <span class="field-help">um por linha</span>
+            <textarea id="custom-block" rows="5" spellcheck="false" placeholder="exemplo-anuncios.test"></textarea>
+          </label>
+          <label class="field">Domínios permitidos <span class="field-help">um por linha; têm prioridade</span>
+            <textarea id="custom-allow" rows="5" spellcheck="false" placeholder="meu-player.example"></textarea>
+          </label>
+          <label class="field">Sites pausados <span class="field-help">um por linha; permite requisições iniciadas por esses sites</span>
+            <textarea id="paused-sites" rows="5" spellcheck="false" placeholder="site-que-quebrou.example"></textarea>
+          </label>
+        </section>
+        <section class="card" aria-labelledby="data-title">
+          <h2 id="data-title">Dados</h2>
+          <p>Exporte uma cópia das preferências ou importe um arquivo JSON criado por esta extensão.</p>
+          <div class="button-row">
+            <button id="export-settings" type="button" class="btn btn-ghost">Exportar configurações</button>
+            <label class="btn btn-ghost file-button">Importar configurações<input id="import-settings" type="file" accept="application/json,.json"></label>
+            <button id="reset-settings" type="button" class="btn btn-danger">Restaurar padrões</button>
+          </div>
+        </section>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar configurações</button></div>
+      </form>
+    </main>
+    <script src="lib/url.js"></script>
+    <script src="lib/settings.js"></script>
+    <script src="lib/api.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

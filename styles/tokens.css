@@ -1,0 +1,70 @@
+/* Tab Harbor — tokens de design (dark premium + esmeralda). Importado por popup/options/sidepanel. */
+:root {
+  color-scheme: dark;
+
+  /* Superfícies */
+  --bg: #0b0f14;
+  --surface: #12181f;
+  --surface-2: #1a222c;
+  --border: #243040;
+  --border-strong: #32404f;
+
+  /* Texto (AA sobre --surface) */
+  --text: #e8eef5;
+  --text-2: #a7b4c2;
+  --text-3: #7d8b9a;
+
+  /* Acento esmeralda */
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --accent-dim: rgba(16, 185, 129, .14);
+  --accent-ink: #052e22;
+
+  /* Semânticos */
+  --warn: #f59e0b;
+  --warn-dim: rgba(245, 158, 11, .12);
+  --warn-ink: #451a03;
+  --danger: #f87171;
+  --danger-dim: rgba(248, 113, 113, .12);
+  --danger-ink: #450a0a;
+
+  /* Foco */
+  --focus-ring: 0 0 0 3px rgba(16, 185, 129, .35);
+
+  /* Tipografia — sistema, sem rede */
+  --font: system-ui, "Segoe UI Variable", "Segoe UI", sans-serif;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --weight-1: 500;
+  --weight-2: 600;
+  --weight-3: 700;
+
+  /* Espaçamento base 4 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Raios */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+
+  /* Sombras */
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-glow: 0 4px 14px rgba(16, 185, 129, .25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
