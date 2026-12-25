@@ -1,133 +1,143 @@
 # Tab Harbor
 
-Extensão para Chrome e Edge que organiza abas, guarda sessões e controla a velocidade dos vídeos. Tudo fica no seu navegador: não há conta, servidor, telemetria nem dependência externa.
+**English** · [Português](README.pt-BR.md)
+
+A Chrome and Edge extension that finds any tab, session or action from one search box. It also keeps workspaces, archives forgotten tabs, controls video and blocks ads. Everything stays in your browser: no account, no server, no telemetry.
 
 <p>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/tabs-dark.png"><img src="docs/tabs-light.png" width="32%" alt="Lista de abas agrupadas por site, com filtros e botões para fechar duplicadas e agrupar"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/sessions-dark.png"><img src="docs/sessions-light.png" width="32%" alt="Sessões salvas, com cópias automáticas"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/video-dark.png"><img src="docs/video-light.png" width="32%" alt="Controles de vídeo: posição, velocidade, repetição de trecho e volume extra"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/all-dark.png"><img src="docs/en/all-light.png" width="32%" alt="One list with the open tabs, the other spaces and suggested actions, under a search box"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/spaces-dark.png"><img src="docs/en/spaces-light.png" width="32%" alt="Spaces: the one in this window and two others waiting"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/video-dark.png"><img src="docs/en/video-light.png" width="32%" alt="Video controls: position, speed, section repeat, picture-in-picture and volume boost"></picture>
 </p>
 
-## Instalar
+## Install
 
-Precisa do Chrome ou do Edge na versão 123 ou mais nova, no Windows ou no Mac.
+You need Chrome or Edge 123 or newer, on Windows or Mac.
 
-1. Nesta página, clique em **Code** e depois em **Download ZIP**.
-2. Extraia o arquivo em uma pasta que você não vai mover nem apagar, como `Documentos/tab-harbor`. O navegador lê a extensão dessa pasta toda vez que abre.
-3. Carregue a pasta no navegador:
+1. On this page, click **Code**, then **Download ZIP**.
+2. Extract the file into a folder you will not move or delete, such as `Documents/tab-harbor`. The browser reads the extension from that folder every time it starts.
+3. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, and turn on **Developer mode**.
+4. Click **Load unpacked** and choose the folder that contains `manifest.json`.
+5. Click the puzzle icon in the browser toolbar and pin Tab Harbor.
 
-   | | Chrome | Edge |
-   |---|---|---|
-   | Abra | `chrome://extensions` | `edge://extensions` |
-   | Ligue | **Modo do desenvolvedor** | **Modo do desenvolvedor** |
-   | Clique em | **Carregar sem compactação** | **Carregar sem pacote** |
+Chrome may warn that it cannot verify where the extension comes from. That is because it does not come from the store.
 
-4. Escolha a pasta que contém o arquivo `manifest.json`.
-5. Clique no ícone de quebra-cabeça da barra do navegador e fixe o Tab Harbor.
+## Update
 
-O Chrome pode avisar que não consegue conferir a origem da extensão. O aviso aparece porque ela não veio da loja.
+1. In **Settings → Data**, click **Export everything**. This is your backup.
+2. Download the new ZIP and replace the files **in the same folder** as before.
+3. On the extensions page, click the reload button on Tab Harbor. Without this, the old code may keep running.
 
-## Atualizar
+The browser identifies the extension by its folder path. If you load a different folder, it starts empty; import your backup in **Settings → Data**. Removing the extension deletes everything it saved.
 
-1. Em **Configurações → Dados**, clique em **Exportar tudo**. É a sua cópia de segurança.
-2. Baixe o ZIP novo e substitua os arquivos **na mesma pasta** de antes.
-3. Na página de extensões, clique no botão de recarregar do Tab Harbor. Sem isso, o código antigo pode continuar rodando.
+Sessions and preferences from versions 1.x and 2.0 are kept when you update in the same folder.
 
-O navegador identifica a extensão pelo caminho da pasta. Se você carregar outra pasta, ela começa vazia; nesse caso, importe a cópia em **Configurações → Dados**. Remover a extensão apaga as sessões e as preferências.
+## What it does
 
-Quem usa a versão 1.x mantém as preferências e as sessões ao atualizar na mesma pasta.
+**One search.** Type part of a title and press Enter to go to that tab. The same box finds sessions, spaces, archived pages and actions: try `duplicate`, `save` or `video 1.5`. Start with `>` to see only actions. For tabs, `site:example.com` limits the search to one site and `-word` leaves a word out.
 
-## O que ela faz
+**Address bar.** Type `th`, press Space and search from there, without opening the extension.
 
-**Busca.** O campo no topo procura abas, sessões e ações. Digite `duplicadas`, `salvar` ou `vídeo 1,5` e escolha o resultado. Comece com `>` para ver só as ações. Nas abas, `site:exemplo.com` limita a um site e `-palavra` exclui.
+**Tabs**
+- Drag tabs to reorder them or to move them between groups and windows, or use the keyboard.
+- Rename, recolor, collapse and close the browser's own tab groups, or save one as a session.
+- Close duplicates, suspend tabs to free memory, mute, pin, and sort by title, site or recent use.
+- Select several tabs and act on all of them at once.
+- Reopen what you closed, picking from a list.
 
-**Abas**
-- Mostra as abas da janela atual ou de todas as janelas, por site ou na ordem do navegador.
-- Filtra as fixadas, as duplicadas, as suspensas e as que estão com som.
-- Fecha as abas repetidas de uma vez. As fixadas e a aba ativa ficam.
-- Fecha, fixa, agrupa, suspende e move para outra janela uma aba ou várias selecionadas. Suspender libera memória e mantém a aba na barra.
-- Silencia e duplica abas.
-- Cria grupos do próprio navegador, inclusive um por site, e ordena por título, site ou uso recente.
-- Reabre o que você fechou.
+**Spaces.** A space holds the tabs of one subject, with a name and a color. When you switch, the current tabs move to a minimized window and the others take their place. Nothing is closed or reloaded, so what you typed is still there.
 
-**Sessões**
-- Guarda uma janela ou todas, com as abas fixadas e os grupos. Cabem 100 sessões salvas por você.
-- Abre a sessão em janela nova ou na atual, ou só uma das abas.
-- Faz cópias automáticas a cada 10 minutos, quando algo mudou, e guarda as 10 últimas.
-- Exporta e importa em arquivo.
+**Sessions**
+- Save one window or all of them, with pinned tabs and groups.
+- Add or remove tabs, merge two sessions, or refresh one with the tabs you have open now.
+- Search inside sessions and open a whole one or a single page.
+- Automatic copies are made every 10 minutes when something changed. The last 10 are kept.
 
-**Vídeo**
-- Muda a velocidade por botões, controle deslizante ou velocidades prontas, que você edita.
-- Lembra a velocidade de cada site que você escolher.
-- Avança e volta 10 segundos, repete um trecho, abre em janela flutuante e aumenta o volume até 400%.
-- Pergunta antes de acelerar algo que parece transmissão ao vivo.
+**Archive.** Off until you turn it on. It closes tabs you have not used for 3, 7, 14 or 30 days and keeps their pages in a list you can search. Tabs that are pinned, playing sound, in a group or in another space are left alone.
 
-**Bloqueio.** Barra os domínios de anúncios e rastreadores de uma lista pequena, que você completa. Dá para pausar em um site.
+**Video**
+- Change the speed with buttons, a slider or presets you choose, and remember it for each site.
+- Skip 10 seconds, repeat a section, use picture-in-picture and raise the volume up to 400%.
+- It asks before speeding up something that looks like a live stream.
 
-**Painel lateral.** O botão ao lado da engrenagem, no topo, abre o mesmo conteúdo na lateral da janela, onde ele continua enquanto você troca de aba.
+**Blocking.** Blocks about 3,900 ad and tracking domains from the AdAway list. You can add your own, allow exceptions and pause it on a site.
 
-Há tema claro, escuro e automático.
+**Side panel.** Open the menu at the bottom left and choose **Open in the side panel** to keep Tab Harbor visible while you change tabs.
 
-## Atalhos
+The extension follows your browser's language, in English or Portuguese, and has light, dark and automatic themes.
 
-| Ação | Windows | Mac |
+## Shortcuts
+
+| Action | Windows | Mac |
 |---|---|---|
-| Abrir o Tab Harbor | Alt + Shift + A | Option + Shift + A |
-| Vídeo mais rápido | Alt + Shift + ↑ | Option + Shift + ↑ |
-| Vídeo mais devagar | Alt + Shift + ↓ | Option + Shift + ↓ |
-| Vídeo em velocidade normal | Alt + Shift + 0 | Option + Shift + 0 |
-| Trocar de seção, com o Tab Harbor aberto | Ctrl + 1 a 4 | ⌘ + 1 a 4 |
-| Ir para a busca, com o Tab Harbor aberto | Ctrl + K | ⌘ + K |
+| Open Tab Harbor | Alt + Shift + A | Option + Shift + A |
+| Faster video | Alt + Shift + ↑ | Option + Shift + ↑ |
+| Slower video | Alt + Shift + ↓ | Option + Shift + ↓ |
+| Normal video speed | Alt + Shift + 0 | Option + Shift + 0 |
 
-Outras ações, como salvar a sessão e fechar duplicadas, também aceitam atalho. Defina em **Configurações → Atalhos**.
+With Tab Harbor open:
 
-## Permissões
+| Action | Windows | Mac |
+|---|---|---|
+| Do what the footer says | Enter | Return |
+| See the actions for the highlighted row | Ctrl + K | ⌘ + K |
+| Switch lists | Ctrl + 1 to 5 | ⌘ + 1 to 5 |
+| Video and Blocking | Ctrl + 6 and 7 | ⌘ + 6 and 7 |
+| Move the tab up or down | Alt + ↑ or ↓ | Option + ↑ or ↓ |
+| See every shortcut | ? | ? |
 
-| Permissão | Para quê |
+Other actions, such as saving the window or closing duplicates, can have a shortcut too. Set them in **Settings → Shortcuts**.
+
+## Permissions
+
+| Permission | What for |
 |---|---|
-| `tabs`, `tabGroups` | listar, mover e agrupar abas |
-| `sessions` | reabrir abas fechadas |
-| `storage` | guardar sessões e preferências neste navegador |
-| `alarms` | fazer a cópia automática |
-| `favicon` | mostrar o ícone de cada site |
-| `activeTab`, `scripting` | controlar o vídeo da aba em que você abriu a extensão |
-| `declarativeNetRequest` | bloquear os domínios da lista |
-| `sidePanel` | abrir no painel lateral |
-| Acesso a sites (opcional) | lembrar a velocidade de um site, ou aplicar a velocidade padrão em todos |
+| `tabs`, `tabGroups` | list, move and group tabs |
+| `sessions` | reopen closed tabs |
+| `storage` | keep your data in this browser |
+| `alarms` | make automatic copies and check for forgotten tabs |
+| `favicon` | show each site's icon |
+| `activeTab`, `scripting` | control the video in the tab where you opened the extension |
+| `declarativeNetRequest` | block the listed domains |
+| `sidePanel` | open in the side panel |
+| Site access (optional) | remember a site's speed, or apply the default speed everywhere |
 
-A extensão não recebe acesso a nenhum site na instalação. Quando você marca **Lembrar neste site**, o navegador pede acesso só àquele site. O acesso a todos os sites só é pedido se você ligar **Aplicar a velocidade padrão em todos os sites**.
+The extension gets no access to any site when you install it. When you turn on **Remember on this site**, the browser asks for access to that site only. Access to all sites is requested only if you turn on **Apply the default speed on all sites**.
 
-## Limites
+## Limits
 
-- **Páginas protegidas.** O navegador não deixa nenhuma extensão agir em `chrome://`, `edge://` e nas lojas de extensões.
-- **Vídeo incorporado de outro site.** Um player do site B dentro de uma página do site A pode não ser alcançado. Abra o vídeo no site dele.
-- **Volume extra.** Só funciona quando o site permite ler o áudio. Nos outros, o controle fica desligado e explica o motivo.
-- **Transmissão ao vivo.** A detecção é uma estimativa e erra nos dois sentidos.
-- **Sites que insistem na própria velocidade.** A extensão reaplica a sua algumas vezes e depois desiste, para não travar o player.
-- **Bloqueio.** É básico e não substitui um bloqueador completo.
-- **Restaurar sessão.** Só endereços `http` e `https` são reabertos. O que você digitou em formulários não volta.
+- **Protected pages.** Browsers do not let extensions act on `chrome://`, `edge://` or the extension stores.
+- **Video embedded from another site.** A player from site B inside a page from site A may be out of reach. Open the video on its own site.
+- **Volume boost.** It works only when the site lets the browser read the audio. Otherwise the control is off and says why.
+- **Live streams.** Detection is an estimate and can be wrong either way.
+- **Sites that insist on their own speed.** The extension reapplies yours a few times, then stops so the player does not freeze.
+- **Blocking.** It is basic and does not replace a full ad blocker. The list changes only when you update the extension.
+- **Sessions and archive.** Only `http` and `https` pages reopen, and what you typed in forms does not come back. The same goes for a space after the browser closes.
 
-## Desenvolvimento
+## Development
 
-JavaScript puro, sem instalação de pacotes nem etapa de compilação. Os testes pedem Node 22.4 ou mais novo.
+Plain JavaScript, with no packages to install and no build step. The tests need Node 22.4 or newer.
 
 ```sh
-node tests/specs-node.mjs                   # testes de unidade
-node tests/e2e-cdp.mjs                      # Chrome e Edge de verdade, ao mesmo tempo
-node tests/e2e-cdp.mjs --browser=chrome     # só um deles
-node tools/package.mjs                      # gera dist/tab-harbor-<versão>.zip
-node tools/screenshots.mjs                  # refaz as imagens de docs/
+node tests/specs-node.mjs                   # unit tests
+node tests/e2e-cdp.mjs                      # real Chrome and Edge, at the same time
+node tests/e2e-cdp.mjs --browser=chrome     # only one of them
+node tests/bench.mjs                        # speed measurements
+node tools/package.mjs                      # builds dist/tab-harbor-<version>.zip
+node tools/screenshots.mjs                  # remakes the images in docs/
+node tools/update-filters.mjs               # downloads the AdAway list again
 ```
 
-Os testes no navegador usam um perfil temporário e páginas locais: não tocam no seu perfil nem na internet. Se o navegador estiver fora do lugar padrão, defina `CHROME_PATH` ou `EDGE_PATH`.
+The browser tests use a temporary profile and local pages: they do not touch your profile or the internet. If your browser is not in the default place, set `CHROME_PATH` or `EDGE_PATH`. Code comments are in Portuguese.
 
-| Pasta | Conteúdo |
+| Folder | Contents |
 |---|---|
-| `ui/`, `styles/` | telas do popup e do painel lateral |
-| `lib/` | regras e serviços, sem tela |
-| `content/` | controle do vídeo dentro da página |
-| `rules/` | lista do bloqueio |
+| `ui/`, `styles/` | popup and side panel screens |
+| `lib/` | rules and services, without screens |
+| `content/` | video control inside the page |
+| `rules/` | blocking list |
+| `_locales/` | texts in each language |
 
-## Licença
+## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The font and the blocking list come from other projects: see [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -5,6 +5,7 @@
   const core = globalThis.TabHarborVideo;
   const settingsLib = globalThis.TabHarborSettings;
   const { formatRate } = globalThis.TabHarborFormat;
+  const { t, problem, own, isOurs } = globalThis.TabHarborI18n;
   const EVENTS = ["loadedmetadata", "play", "ratechange", "durationchange", "emptied"];
   const REAPPLY_MS = 150;
   const MAX_AUTOMATIC_RETRIES = 6;
@@ -24,10 +25,12 @@
   let automaticEpoch = 0; // muda quando as preferências mudam: vídeos deixados em paz voltam a valer
   let observer = null;
   let scanTimer = null;
+  let walkTimer = null;
+  let arrived = []; // elementos que a página acrescentou desde a última procura
   let lastInputAt = -Infinity;
   let audioContext = null;
   const records = new WeakMap();
-  let observedRoots = new WeakSet();
+  const finder = core.createFinder(document, (root) => { if (observer) { observe(root); scheduleScan(); } });
 
   const video = () => settings.videoSpeed;
   const automaticRate = () => {
@@ -43,12 +46,14 @@
   const OVERLAY_CSS = `
     :host { all: initial; position: fixed; z-index: 2147483647; left: 50%; top: 24px; translate: -50% 0; }
     .box { display: flex; align-items: center; gap: 10px; max-width: min(460px, 90vw); padding: 10px 14px; border-radius: 12px;
-      background: rgba(12, 18, 16, .94); color: #ecf5f1; font: 600 14px/1.4 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); }
-    button { flex: none; min-height: 28px; padding: 4px 10px; border: 1px solid #34d399; border-radius: 8px; background: transparent; color: #6ee7b7; font: inherit; font-size: 13px; cursor: pointer; }
-    button:hover { background: #34d399; color: #04231a; }
+      background: rgba(28, 28, 30, .96); color: #f5f5f7; font: 600 14px/1.4 system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0, 0, 0, .4); }
+    button { flex: none; min-height: 28px; padding: 4px 10px; border: 1px solid #ff6b42; border-radius: 8px; background: transparent; color: #ff9a7a; font: inherit; font-size: 13px; cursor: pointer; }
+    button:hover { background: #ff6b42; color: #1c1c1e; }
     button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }`;
-  function toast(message, actions = [], duration = 1600) {
-    if (!video().showOverlay && !actions.length) return;
+  // always: aparece mesmo com os avisos na página desligados, como a pergunta e a falha da resposta a ela.
+  function toast(message, actions = [], duration = 1600, always = actions.length > 0) {
+    // Sem texto, a extensão foi recarregada e este controlador ficou para trás: não há o que dizer.
+    if (!message || (!video().showOverlay && !always)) return;
     if (!overlay.host) {
       overlay.host = document.createElement("tab-harbor-overlay");
       const root = overlay.host.attachShadow({ mode: "open" });
@@ -82,11 +87,11 @@
 
   // ---------- registro por vídeo ----------
   // O que se sabe sobre a mídia carregada. Muitos sites trocam a mídia e reaproveitam o mesmo <video>.
-  const FRESH = { sample: null, prompted: false, liveApproved: false, chosen: false, yieldedAt: null, readable: null };
+  const FRESH = { sample: null, prompted: false, liveApproved: false, chosen: false, yieldedAt: null, readable: null, siteInsisted: 0, insistedAt: -Infinity, owed: null };
   function recordOf(element) {
     let record = records.get(element);
     if (!record) {
-      record = { target: null, appliedAt: 0, trailing: null, siteInsisted: 0, loop: { a: null, b: null }, gain: null, gainValue: 1, gainWanted: 1, connecting: null, ...FRESH };
+      record = { target: null, appliedAt: 0, trailing: null, loop: { a: null, b: null }, gain: null, gainValue: 1, gainWanted: 1, connecting: null, ...FRESH };
       record.onEvent = (event) => onVideoEvent(element, record, event);
       record.onTime = () => enforceLoop(element, record);
       for (const type of EVENTS) element.addEventListener(type, record.onEvent);
@@ -106,6 +111,7 @@
   function write(element, rate) {
     const record = recordOf(element);
     record.appliedAt = performance.now();
+    record.owed = null;
     try {
       element.defaultPlaybackRate = rate;
       element.playbackRate = rate;
@@ -121,10 +127,11 @@
   }
   // Sem velocidade desejada, os vídeos que a extensão mudou voltam a 1x e ao controle do site.
   function handBack() {
-    for (const element of core.collectVideos(document).videos) {
+    for (const element of finder.all()) {
       const record = records.get(element);
       if (record?.target == null) continue;
-      write(element, 1);
+      // Em zero é o site segurando o vídeo: a volta a 1x fica devendo para quando ele soltar.
+      if (element.playbackRate !== 0) write(element, 1); else record.owed = record.target;
       letGo(element, record);
     }
   }
@@ -132,7 +139,18 @@
   function onVideoEvent(element, record, event) {
     if (event.type === "emptied") { clearLoop(element, record); Object.assign(record, FRESH); scheduleScan(); return; }
     if (event.type !== "ratechange") { rememberSample(element); scheduleScan(); return; }
+    if (record.target == null && record.owed != null) {
+      if (element.playbackRate === 0) return;
+      const ours = record.owed;
+      record.owed = null;
+      // O site soltou o vídeo na velocidade que a extensão tinha posto: é a volta a 1x que ficou devendo.
+      if (desiredRate() == null && Math.abs(element.playbackRate - ours) < 0.01) { write(element, 1); letGo(element, record); }
+      return;
+    }
     if (record.target == null || Math.abs(element.playbackRate - record.target) < 0.01) return;
+    // Zero é o site segurando o vídeo (anúncio, espera), não uma velocidade: o que vier depois é que conta.
+    // Uma reaplicação já marcada o faria andar.
+    if (element.playbackRate === 0) { clearTimeout(record.trailing); return; }
     if (desiredRate() == null) { letGo(element, record); return; }
     if (!video().fightback) {
       letGo(element, record);
@@ -140,18 +158,20 @@
       return;
     }
     // Mudança logo após clique/tecla na página: o usuário mexeu no player do próprio site.
-    // Para 1x exigimos insistência, porque muitos sites voltam a 1x sozinhos ao dar play.
-    if (performance.now() - lastInputAt < 500) {
-      record.siteInsisted += 1;
+    // Para 1x exigimos insistência em pouco tempo, porque muitos sites voltam a 1x sozinhos ao dar play.
+    const now = performance.now();
+    if (now - lastInputAt < 500) {
+      record.siteInsisted = now - record.insistedAt < RETRY_WINDOW_MS ? record.siteInsisted + 1 : 1;
+      record.insistedAt = now;
       if (element.playbackRate !== 1 || record.siteInsisted > 1) {
         record.siteInsisted = 0;
         letGo(element, record);
-        if (element.playbackRate === 1) { choice = null; released = true; } else choice = element.playbackRate;
+        if (element.playbackRate === 1) { choice = null; released = true; handBack(); } else choice = element.playbackRate;
         return;
       }
     }
     if (choice == null && !allowAutomaticRetry()) { letGo(element, record); return; }
-    const wait = REAPPLY_MS - (performance.now() - record.appliedAt);
+    const wait = REAPPLY_MS - (now - record.appliedAt);
     clearTimeout(record.trailing);
     record.trailing = setTimeout(() => {
       if (desiredRate() != null && record.target != null && Math.abs(element.playbackRate - record.target) >= 0.01) write(element, record.target);
@@ -163,7 +183,7 @@
     retries.push(now);
     if (retries.length < MAX_AUTOMATIC_RETRIES) return true;
     gaveUp = true;
-    toast("O site insiste em outra velocidade. A automação foi pausada nesta página.", [], 5000);
+    toast(t("siteInsists"), [], 5000);
     return false;
   }
 
@@ -176,7 +196,7 @@
       const decision = core.decideLiveRate(analyze(element).verdict, bounded, core.livePolicyFor(video(), site), null, !announce && record.prompted);
       if (decision.forceReset) {
         write(element, 1);
-        if (announce) toast("Parece transmissão ao vivo: velocidade mantida em 1x.", [], 3000);
+        if (announce) toast(t("liveKept"), [], 3000);
         return "reset";
       }
       if (!decision.apply) {
@@ -184,19 +204,26 @@
         if (!announce && record.target != null) { write(element, 1); letGo(element, record); }
         if (decision.prompt && askHere) {
           record.prompted = true;
-          toast(`Parece transmissão ao vivo. Usar ${formatRate(bounded)}?`, [{ text: "Usar", run: () => setRate(bounded, { allowLive: true }) }], 9000);
+          toast(t("liveAsk", formatRate(bounded)), [{ text: t("use"), run: () => useLive(element, bounded) }], 9000);
         }
         return "prompt";
       }
     }
     if (!write(element, bounded)) return "refused";
-    if (announce) toast(`Velocidade ${formatRate(bounded)}`);
+    if (announce) toast(t("speedIs", formatRate(bounded)));
     return "applied";
+  }
+  // A resposta vale para o vídeo da pergunta, mesmo que outro tenha virado o principal nesse meio-tempo.
+  function useLive(element, rate) {
+    try {
+      if (!element.isConnected) throw problem("videoNone");
+      setRate(rate, { allowLive: true, element });
+    } catch (error) { toast(explain(error), [], 3000, true); }
   }
   function enforce() {
     const rate = desiredRate();
-    const element = core.dominantVideo();
-    if (rate == null || !element) return;
+    const element = core.dominantVideo(finder.visible());
+    if (rate == null || !element || element.playbackRate === 0) return;
     const record = recordOf(element);
     if (choice == null && record.yieldedAt === automaticEpoch) return;
     // A escolha feita à mão vale para o vídeo em que foi dada, não para o próximo que o site puser no lugar.
@@ -206,22 +233,36 @@
     apply(element, rate, { allowLive, askHere: window.top === window });
   }
   function scan() {
+    clearTimeout(scanTimer); // a volta completa chama direto, e pode haver uma procura já marcada
     scanTimer = null;
+    const nodes = arrived;
+    arrived = [];
     if (desiredRate() == null) { unwatch(); return; }
-    const { videos, roots } = core.collectVideos(document);
-    videos.forEach(recordOf);
-    for (const root of roots) {
-      if (!observer || observedRoots.has(root)) continue;
-      observedRoots.add(root);
-      observer.observe(root, { childList: true, subtree: true });
-    }
+    finder.added(nodes);
+    finder.all().forEach(recordOf);
     enforce();
   }
   function scheduleScan() { scanTimer ??= setTimeout(scan, 120); }
+  // Depois que a página muda, uma volta completa pega o componente que só se montou por dentro.
+  function scheduleWalk() {
+    walkTimer ??= setTimeout(() => {
+      walkTimer = null;
+      if (desiredRate() == null) return;
+      finder.walk();
+      scan();
+    }, core.FULL_WALK_MS);
+  }
+  const observe = (root) => observer.observe(root, { childList: true, subtree: true });
   function watch() {
     if (!observer) {
-      observer = new MutationObserver(scheduleScan);
-      observer.observe(document, { childList: true, subtree: true });
+      observer = new MutationObserver((changes) => {
+        for (const { addedNodes } of changes) for (const node of addedNodes) if (node.nodeType === Node.ELEMENT_NODE) arrived.push(node);
+        scheduleScan();
+        scheduleWalk();
+      });
+      observe(document);
+      finder.walk();
+      scheduleWalk();
     }
     scheduleScan();
   }
@@ -229,25 +270,24 @@
   function unwatch() {
     observer?.disconnect();
     observer = null;
-    observedRoots = new WeakSet();
+    arrived = [];
   }
 
   // ---------- comandos ----------
   function target() {
-    const element = core.dominantVideo();
-    if (!element) throw new Error("Nenhum vídeo nesta página.");
+    const element = core.dominantVideo(finder.current(200));
+    if (!element) throw problem("videoNone");
     recordOf(element);
     return element;
   }
-  function setRate(rate, { allowLive = false, askHere = false } = {}) {
-    const element = target();
+  function setRate(rate, { allowLive = false, askHere = false, element = target() } = {}) {
     const record = recordOf(element);
     // Câmera, chamada e compartilhamento de tela: o navegador ignora a velocidade.
-    if (element.srcObject instanceof MediaStream) throw new Error("Este vídeo é uma captura em tempo real: a velocidade não pode mudar.");
+    if (element.srcObject instanceof MediaStream) throw problem("errCapture");
     // Enquanto carrega não dá para saber se é ao vivo: aí a escolha ainda pode virar pergunta.
     const { verdict } = analyze(element);
     const outcome = apply(element, rate, { allowLive, askHere, announce: true });
-    if (outcome === "refused") throw new Error("Este player não aceita essa velocidade.");
+    if (outcome === "refused") throw problem("errRate");
     if (outcome === "applied") { choice = record.target; record.liveApproved ||= allowLive; record.chosen ||= verdict === "not-live"; released = false; gaveUp = false; watch(); }
     if (outcome === "reset") { choice = null; released = true; }
     rememberSample(element);
@@ -256,21 +296,25 @@
   function step(direction, options = {}) {
     const element = target();
     const record = recordOf(element);
-    const base = record.target ?? element.playbackRate;
+    // Zero é o site segurando o vídeo, não uma velocidade: sem a da extensão, o passo parte do normal.
+    const base = record.target ?? (element.playbackRate || 1);
     return setRate(Math.round((base + direction * video().step) * 100) / 100, { ...options, allowLive: record.liveApproved });
   }
   function reset() {
     const element = target();
-    write(element, 1);
-    letGo(element, recordOf(element));
+    // Em zero é o site segurando o vídeo: fica com handBack, que deixa a volta a 1x para quando ele soltar.
+    if (element.playbackRate !== 0) { write(element, 1); letGo(element, recordOf(element)); }
     choice = null;
     released = true;
-    toast("Velocidade normal");
+    // Outros vídeos da página que a extensão tinha mudado também voltam.
+    handBack();
+    toast(t("speedNormal"));
     return { ...state(), outcome: "applied" };
   }
+  // Com a rede parada, o navegador só responde quando houver o que tocar: a tela não espera por isso.
   function togglePlay() {
     const element = target();
-    if (element.paused) return element.play().then(state);
+    if (element.paused) return Promise.race([element.play(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(state);
     element.pause();
     return state();
   }
@@ -303,7 +347,7 @@
     const next = { ...record.loop, [point]: element.currentTime };
     if (next.a != null && next.b != null) {
       if (next.a > next.b) [next.a, next.b] = [next.b, next.a];
-      if (next.b - next.a < 0.3) throw new Error("O trecho é curto demais. Avance o vídeo antes de marcar o fim.");
+      if (next.b - next.a < 0.3) throw problem("errLoopShort");
     }
     record.loop = next;
     element.addEventListener("timeupdate", record.onTime);
@@ -327,21 +371,21 @@
     return record.readable;
   }
   function gainBlocker(element, record) {
-    if (element.srcObject) return "Este vídeo é uma captura ao vivo.";
+    if (element.srcObject) return t("gainLive");
     const readable = isReadable(element, record);
-    if (record.gain) return readable === false ? "O navegador silenciou este vídeo por causa do volume extra. Recarregue a página para ouvir." : "";
+    if (record.gain) return readable === false ? t("gainMuted") : "";
     if (readable) return "";
-    if (readable === false) return "O site serve este vídeo de outro endereço, e o navegador não deixa amplificar o som.";
-    return "O vídeo ainda não carregou.";
+    if (readable === false) return t("gainForeign");
+    return t("videoNotLoaded");
   }
   async function connectGain(element, record) {
     const blocker = gainBlocker(element, record);
-    if (blocker) throw new Error(blocker);
+    if (blocker) throw own(blocker);
     audioContext ??= new AudioContext();
     await Promise.race([audioContext.resume(), new Promise((resolve) => setTimeout(resolve, 400))]);
-    if (audioContext.state !== "running") throw new Error("Clique uma vez na página do vídeo e tente de novo.");
+    if (audioContext.state !== "running") throw problem("gainClick");
     let source;
-    try { source = audioContext.createMediaElementSource(element); } catch { throw new Error("O próprio site já controla o áudio deste vídeo."); }
+    try { source = audioContext.createMediaElementSource(element); } catch { throw problem("gainTaken"); }
     record.gain = audioContext.createGain();
     source.connect(record.gain).connect(audioContext.destination);
   }
@@ -366,15 +410,15 @@
     const element = target();
     if (document.pictureInPictureElement) await document.exitPictureInPicture();
     else {
-      if (!document.pictureInPictureEnabled || element.disablePictureInPicture) throw new Error("Este site não permite vídeo em janela flutuante.");
-      if (element.readyState < 1) throw new Error("O vídeo ainda não carregou.");
+      if (!document.pictureInPictureEnabled || element.disablePictureInPicture) throw problem("pipDenied");
+      if (element.readyState < 1) throw problem("videoNotLoaded");
       await element.requestPictureInPicture();
     }
     return state();
   }
 
   function state() {
-    const videos = core.getVideos();
+    const videos = finder.current();
     const element = core.dominantVideo(videos);
     if (!element) return { count: 0, site };
     const record = recordOf(element);
@@ -396,17 +440,26 @@
     };
   }
 
+  // Miniatura do quadro atual para o painel. Vazia quando não há imagem ou o site não deixa ler.
+  const FRAME_WIDTH = 224;
+  function frame() {
+    const element = core.dominantVideo(finder.current());
+    if (!element?.videoWidth || element.readyState < 2) return "";
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = FRAME_WIDTH;
+      canvas.height = Math.round((FRAME_WIDTH * element.videoHeight) / element.videoWidth);
+      canvas.getContext("2d").drawImage(element, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.7);
+    } catch { return ""; }
+  }
+
   // Os erros do navegador vêm em inglês; os daqui já dizem o que fazer.
-  const REASONS = {
-    NotAllowedError: "O navegador exige um clique na página antes disso. Clique no vídeo e tente de novo.",
-    NotSupportedError: "O navegador não consegue reproduzir este vídeo.",
-    InvalidStateError: "O vídeo ainda não está pronto. Espere carregar e tente de novo.",
-    AbortError: "A página interrompeu a reprodução. Tente de novo.",
-  };
-  const explain = (error) => (error.name === "Error" ? error.message : REASONS[error.name] || "O navegador recusou a ação neste vídeo.");
+  const REASONS = { NotAllowedError: "errNeedsClick", NotSupportedError: "errUnplayable", InvalidStateError: "errNotReady", AbortError: "errAborted" };
+  const explain = (error) => (isOurs(error) ? error.message : t(REASONS[error.name] || "errVideoRefused"));
 
   // Erros viram valor: executeScript não repassa a mensagem de uma exceção assíncrona de forma confiável.
-  const commands = { state, setRate, step, reset, togglePlay, seek, seekTo, markLoop, setGain, togglePip };
+  const commands = { state, setRate, step, reset, togglePlay, seek, seekTo, markLoop, setGain, togglePip, frame };
   async function run(name, args = []) {
     try { return await commands[name](...args); } catch (error) { return { ...state(), error: explain(error) }; }
   }

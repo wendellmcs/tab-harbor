@@ -34,12 +34,22 @@ export function findBrowser(name) {
 // Um erro com fatal interrompe a espera: não adianta insistir com um navegador que já saiu.
 const fatal = (message) => Object.assign(new Error(message), { fatal: true });
 // As máquinas do GitHub são bem mais lentas. A espera acaba assim que a condição vale: a folga só atrasa quem falha.
-const PATIENCE = process.env.CI ? 30000 : 8000;
+const CI = /^(1|true)$/i.test(process.env.CI || "");
+const PATIENCE = CI ? 30000 : 8000;
+// Com a máquina ocupada por outros programas, o que demora é a vez de rodar, e não a extensão: o prazo estica junto,
+// até quatro vezes. No Windows a carga medida é sempre 0, e o prazo fica como está.
+const slack = () => Math.min(4, Math.max(1, os.loadavg()[0] / os.availableParallelism()));
 export async function until(check, message, timeout = PATIENCE, interval = 60) {
-  const deadline = Date.now() + timeout;
+  const deadline = Date.now() + timeout * slack();
   let last;
   for (;;) {
-    try { last = await check(); if (last) return last; } catch (error) { if (error.fatal) throw error; last = error.message; }
+    // Uma verificação presa também acaba no prazo, sem encobrir o último valor visto.
+    const late = new AbortController();
+    const stuck = new Error("a verificação não terminou");
+    try {
+      last = await Promise.race([check(), sleep(Math.max(1, deadline - Date.now()), null, { signal: late.signal }).then(() => { throw stuck; })]);
+      if (last) return last;
+    } catch (error) { if (error.fatal) throw error; if (error !== stuck || last === undefined) last = error.message; } finally { late.abort(); }
     if (Date.now() > deadline) throw new Error(`tempo esgotado: ${message} (último: ${JSON.stringify(last)})`);
     await sleep(interval);
   }
@@ -84,12 +94,14 @@ class Connection {
   close() { this.socket.close(); }
 }
 
-// Tecla: código numérico e nome físico. Letras e números saem do próprio caractere.
-const KEY_CODES = { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Delete: 46, Backspace: 8, Home: 36, End: 35, Tab: 9, " ": 32 };
+// Tecla: código numérico e nome físico. Letras e números saem do próprio caractere; "?" é Shift e a tecla da barra.
+const KEY_CODES = { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Delete: 46, Backspace: 8, Home: 36, End: 35, Tab: 9, " ": 32, "?": 191 };
+const KEY_NAMES = { " ": "Space", "?": "Slash" };
 
 export class Page {
   constructor(browser, targetId, sessionId) { Object.assign(this, { browser, targetId, sessionId, errors: [] }); }
-  send(method, params) { return this.browser.connection.send(method, params, this.sessionId); }
+  // patience: prazo de cada resposta desta página; sem ele vale o da conexão.
+  send(method, params) { return this.browser.connection.send(method, params, this.sessionId, this.patience); }
   // Aceita função (serializada) ou texto; userGesture simula a ativação do usuário.
   async eval(source, ...args) {
     const expression = typeof source === "function" ? `(${source})(...${JSON.stringify(args)})` : source;
@@ -98,23 +110,64 @@ export class Page {
     return result.result.value;
   }
   until(source, message, timeout) { return until(() => this.eval(source), message, timeout); }
-  async click(selector) {
-    await this.until(`Boolean(document.querySelector(${JSON.stringify(selector)}))`, `elemento ${selector}`);
+  // Entre medir e clicar a lista pode andar, e o clique cairia em outra linha. A página confere o alvo no
+  // instante do toque e segura o gesto inteiro se ele errou; aí é só medir de novo. Só vale o clique que chegou ao alvo.
+  async tryClick(selector) {
     const point = await this.eval((query) => {
       const element = document.querySelector(query);
+      if (!element) return null;
+      // Botão desativado não recebe clique: tentar de novo não muda nada, então o motivo sai já.
+      // Só o controle: um link dentro de um grupo desativado continua recebendo clique.
+      if (element.closest("button, input, select, textarea, option, optgroup")?.matches(":disabled")) return { disabled: true };
       element.scrollIntoView({ block: "center" });
       const rect = element.getBoundingClientRect();
       const x = rect.x + rect.width / 2;
       const y = rect.y + rect.height / 2;
       const hit = document.elementFromPoint(x, y);
+      window.e2eGuard?.abort();
+      const guard = window.e2eGuard = new AbortController();
+      window.e2eClicked = false;
+      let missed = false;
+      const right = (target) => element.contains(target) || Boolean(document.querySelector(query)?.contains(target));
+      for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+        window.addEventListener(type, (event) => {
+          // O alvo é conferido em cada passo: quem aperta no lugar certo e solta em outro também errou.
+          if (type === "pointerdown") missed = false;
+          missed ||= !right(event.target);
+          if (missed) { event.preventDefault(); event.stopImmediatePropagation(); }
+          if (type === "click") { window.e2eClicked = !missed; guard.abort(); }
+        }, { capture: true, signal: guard.signal });
+      }
       return { x, y, ok: rect.width > 0 && element.contains(hit), over: hit?.outerHTML?.slice(0, 120) };
     }, selector);
+    if (!point) return false;
+    if (point.disabled) throw new Error(`${selector} está desativado: o navegador não entrega clique a ele`);
     if (!point.ok) throw new Error(`${selector} não está clicável (coberto por ${point.over})`);
-    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-      await this.send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
-    }
+    const mouse = (type) => this.send("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 });
+    await mouse("mouseMoved");
+    await mouse("mousePressed");
+    await mouse("mouseReleased");
+    // O clique pode ter fechado ou trocado a página: sem a marca nela, não há o que repetir.
+    // Já a página que continua lá e não responde no prazo é falha, não clique dado por certo. E o navegador que saiu
+    // (erro fatal) também: engolir esse erro faria a queda passar por clique dado.
+    const read = this.eval("window.e2eClicked").catch((error) => { if (error.fatal || /sem resposta/.test(error.message)) throw error; });
+    let clicked = await Promise.race([read, sleep(1000, "tarde")]);
+    // Demora não é sucesso: se a página ainda existe, ela só está ocupada e a marca vale quando chegar.
+    if (clicked === "tarde") clicked = await this.alive() ? await read : undefined;
+    return clicked !== false;
   }
-  async key(key, { code = key === " " ? "Space" : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : key, modifiers = 0, text } = {}) {
+  async alive() {
+    const { targetInfos } = await this.browser.connection.send("Target.getTargets");
+    return targetInfos.some((target) => target.targetId === this.targetId);
+  }
+  async click(selector) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await this.until(`Boolean(document.querySelector(${JSON.stringify(selector)}))`, `elemento ${selector}`);
+      if (await this.tryClick(selector)) return;
+    }
+    throw new Error(`${selector} some ou não para no lugar: cinco tentativas e nenhum clique chegou a ele`);
+  }
+  async key(key, { code = KEY_NAMES[key] ?? (/^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : key), modifiers = key === "?" ? 8 : 0, text } = {}) {
     if (!KEY_CODES[key] && !/^[a-z\d]$/i.test(key)) throw new Error(`tecla sem código conhecido: ${key}`);
     const base = { key, code, modifiers, windowsVirtualKeyCode: KEY_CODES[key] || key.toUpperCase().charCodeAt(0) };
     await this.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...base, text });
@@ -124,13 +177,17 @@ export class Page {
   // Clica no botão que tem este nome acessível.
   async press(name, scope = "body") {
     await this.until(`Boolean(document.querySelector(${JSON.stringify(scope)}))`, scope);
-    const found = await until(() => this.eval((label, area) => {
+    const mark = () => until(() => this.eval((label, area) => {
       document.querySelector("[data-e2e]")?.removeAttribute("data-e2e");
       const button = [...document.querySelectorAll(`${area} button`)].find((item) => (item.getAttribute("aria-label") || item.textContent).trim() === label && item.getClientRects().length);
       button?.setAttribute("data-e2e", "");
       return Boolean(button);
     }, name, scope), `botão “${name}”`);
-    if (found) await this.click("[data-e2e]");
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await mark();
+      if (await this.tryClick("[data-e2e]")) return;
+    }
+    throw new Error(`o botão “${name}” some ou não para no lugar: cinco tentativas e nenhum clique chegou a ele`);
   }
   type(text) { return this.send("Input.insertText", { text }); }
   async viewport(width, height, scheme = "dark") {
@@ -142,6 +199,19 @@ export class Page {
     await writeFile(path, Buffer.from(data, "base64"));
   }
   close() { return this.browser.connection.send("Target.closeTarget", { targetId: this.targetId }); }
+}
+
+// Abre uma lista (botões do alto) ou uma ferramenta (menu do rodapé) no popup ou no painel.
+export async function section(page, id) {
+  const place = await page.eval("document.body.dataset.place");
+  const isTool = (name) => ["video", "shield"].includes(name);
+  if (isTool(id) && place !== id) { await page.click("#open-menu"); await page.click(`.menu:popover-open [data-section="${id}"]`); }
+  if (!isTool(id)) {
+    if (isTool(place)) await page.click("#back");
+    await page.click(`.nav [data-section="${id}"]`);
+    await page.until(`document.querySelector('.nav [data-section="${id}"]').hasAttribute("aria-current")`, `lista ${id} marcada`);
+  }
+  await page.until(`document.body.dataset.place === "${id}"`, `seção ${id}`);
 }
 
 export class Browser {
@@ -157,7 +227,7 @@ export class Browser {
       "--remote-debugging-port=0", `--user-data-dir=${this.profile}`, "--headless=new", "--enable-unsafe-extension-debugging",
       "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-background-networking", "--disable-component-update",
       "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--use-mock-keychain", "--window-size=1200,900", "--screen-info={1600x1200}",
-      ...(process.env.CI ? ["--no-sandbox"] : []), ...this.args, "about:blank",
+      ...(CI ? ["--no-sandbox"] : []), ...this.args, "about:blank",
     ], { stdio: ["ignore", "ignore", "pipe"] });
     let failure = null;
     this.exited = new Promise((resolve) => {
@@ -257,7 +327,8 @@ export async function serve(dir, memory = {}) {
     if (path.includes("..")) { response.writeHead(400).end(); return; }
     if (redirect) { response.writeHead(302, { Location: redirect }).end(); return; }
     try {
-      const data = memory[path] ?? await readFile(join(dir, path));
+      const found = Object.hasOwn(memory, path) ? memory[path] : await readFile(join(dir, path));
+      const data = Buffer.isBuffer(found) ? found : Buffer.from(found);
       const headers = { "Content-Type": TYPES[extname(path)] ?? "application/octet-stream", "Accept-Ranges": "bytes" };
       const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range || "");
       if (!range) { response.writeHead(200, headers).end(data); return; }

@@ -1,43 +1,31 @@
 // Seção Sessões: salvar, reabrir, renomear e exportar conjuntos de abas.
-import { ask, button, download, empty, fail, favicon, formatAgo, formatDate, h, icon, menu, notify, plural, run, send, swap } from "./dom.js";
+import { ask, button, createBlocks, createSource, describe, download, empty, fail, favicon, formatAgo, formatDate, formatNumber, formatSince, h, icon, line, menu, notify, plural, run, send, swap, t } from "./dom.js";
 
 const logic = globalThis.TabHarborSessions;
-const { fold } = globalThis.TabHarborTabs;
+const { fold, searchInside } = globalThis.TabHarborTabs;
+const { hostOf } = globalThis.TabHarborUrl;
+const SHOWN_SITES = 3;
 
 export function createSessions(ctx) {
   let sessions = [];
   let unread = 0;
-  let status = "loading";
   const busy = new Set();
   const open = new Set();
 
-  const name = h("input", { type: "text", class: "input", id: "session-name", maxLength: 120, placeholder: "Nome da sessão (opcional)", "aria-label": "Nome da sessão", autocomplete: "off" });
+  const name = h("input", { type: "text", class: "input", id: "session-name", maxLength: 120, placeholder: t("sessionNameOptional"), "aria-label": t("sessionName"), autocomplete: "off" });
   const form = h("form", { class: "save", onsubmit: (event) => { event.preventDefault(); save(ctx.windowId); } },
     name,
-    h("button", { type: "submit", class: "btn btn-primary", id: "save-session" }, icon("sessions"), h("span", {}, "Salvar esta janela")),
-    button("Salvar todas", { name: "window", id: "save-all", title: "Salvar todas as janelas em uma sessão", onclick: () => save() }));
-  const list = h("div", { class: "list" });
-  const element = h("section", { class: "section", "aria-label": "Sessões" }, form, list);
+    h("button", { type: "submit", class: "btn btn-primary", id: "save-session" }, h("span", {}, t("actSaveWindow"))),
+    button(t("saveAll"), { id: "save-all", title: t("saveAllHint"), onclick: () => save() }));
+  const blocks = createBlocks();
+  const list = h("div", { class: "list", id: "session-list" });
+  const element = h("section", { class: "section", "aria-label": t("sessions") }, form, list);
 
-  // Não rejeita: a falha aparece na própria seção, com o botão para tentar de novo.
-  async function load() {
-    try {
-      ({ sessions, unread } = await send("sessions.list"));
-      status = "ready";
-    } catch (error) {
-      console.warn("Tab Harbor:", error);
-      status = "failed";
-    }
-  }
-  const reload = () => load().then(() => ctx.changed("sessions"));
-  // A tela de falha fica igual se a nova tentativa também falhar: o botão mostra a espera, e um aviso, o fim dela.
-  async function retry({ currentTarget: control }) {
-    if (control.hasAttribute("aria-busy")) return;
-    control.setAttribute("aria-busy", "true");
-    control.lastChild.textContent = "Tentando…";
-    await reload();
-    if (status === "failed") notify("Ainda não foi possível ler as sessões.", { error: true });
-  }
+  const source = createSource({
+    type: "sessions.list", accept: (answer) => { ({ sessions, unread } = answer); }, changed: () => ctx.changed("sessions"),
+    texts: { name: "sessions", loading: t("sessionsLoading"), unreadable: t("sessionsUnreadable") },
+  });
+  const { load, reload } = source;
   // Clique repetido no mesmo pedido não o duplica; run() não rejeita.
   async function once(key, type, payload) {
     if (busy.has(key)) return null;
@@ -48,7 +36,7 @@ export function createSessions(ctx) {
   }
   async function save(windowId) {
     const typed = name.value.trim();
-    const fallback = `${windowId ? "Janela" : "Todas as janelas"} de ${formatDate(Date.now())}`;
+    const fallback = t(windowId ? "windowOf" : "allWindowsOf", formatDate(Date.now()));
     if (await once(`save ${windowId}`, "sessions.save", { name: typed || fallback, windowId }) && name.value.trim() === typed) name.value = "";
   }
   async function reopen(session, windowId) {
@@ -56,87 +44,156 @@ export function createSessions(ctx) {
     // Reaberta pela metade, a tela fica para o aviso ser lido.
     if (result && !result.partial && ctx.surface === "popup" && !windowId) window.close();
   }
-  const renameLabel = (session) => (session.kind === "auto" ? "Guardar com um nome" : "Renomear");
+  const renameLabel = (session) => t(session.kind === "auto" ? "keepWithName" : "rename");
   async function rename(session) {
-    const value = await ask({ title: renameLabel(session), field: { label: "Nome da sessão", value: session.name }, confirm: "Salvar nome" });
+    const value = await ask({ title: renameLabel(session), field: { label: t("sessionName"), value: session.name }, confirm: t("saveName") });
     if (value) run("sessions.rename", { id: session.id, name: value });
   }
+  // A cópia automática que não coube de volta (já há 10 mais novas) não voltou: a tela diz o que o serviço respondeu.
+  const recovered = ({ added, message }) => notify(added ? t("sessionRecovered") : message, { error: !added });
   async function remove(session) {
     try {
       const { removed } = await send("sessions.remove", { id: session.id });
-      notify(`“${session.name}” foi excluída.`, { action: { label: "Desfazer", run: () => send("sessions.add", { sessions: [removed] }).then(() => notify("Sessão recuperada."), fail) } });
+      notify(t("sessionRemoved", session.name), { action: { label: t("undo"), run: () => send("sessions.add", { sessions: [removed] }).then(recovered, fail) } });
     } catch (error) { fail(error); }
   }
   function exportOne(session) {
-    const slug = fold(session.name).replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "") || "sessao";
+    const slug = fold(session.name).replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "") || t("fileSlug");
     download(`tab-harbor-${slug}.json`, { app: "tab-harbor", version: 2, sessions: [session] });
   }
-  function openMenu(anchor, session) {
+  // Editar uma sessão sempre dá para desfazer: o serviço devolve como ela estava.
+  // O clique repetido no mesmo pedido não tira duas abas nem deixa um só desfazer para as duas.
+  async function edit(type, payload) {
+    const key = `${type} ${JSON.stringify(payload)}`;
+    if (busy.has(key)) return;
+    busy.add(key);
+    try {
+      const { before, message } = await send(type, payload);
+      notify(message, { action: { label: t("undo"), run: () => run("sessions.revert", { sessions: before }) } });
+    } catch (error) { fail(error); } finally { busy.delete(key); }
+  }
+  const manual = () => sessions.filter((item) => item.kind === "manual");
+  // Escolhe onde guardar abas abertas: uma sessão nova ou uma das que já existem.
+  function keep(anchor, ids) {
+    const saved = manual();
     menu(anchor, [
-      { label: "Abrir nesta janela", name: "tabs", disabled: !logic.countRestorable(session), run: () => reopen(session, ctx.windowId) },
-      { label: renameLabel(session), name: "edit", run: () => rename(session) },
-      { label: "Exportar", name: "download", run: () => exportOne(session) },
-      { label: "Excluir", name: "trash", danger: true, run: () => remove(session) },
+      { heading: t("keepHeading") },
+      { label: t("newSession"), name: "plus", run: () => run("sessions.save", { name: t("windowOf", formatDate(Date.now())), ids }) },
+      saved.length > 0 && { separator: true },
+      ...saved.map((session) => ({ label: session.name, name: "sessions", note: plural("countTabs", logic.countTabs(session)), run: () => edit("sessions.addTabs", { id: session.id, ids }) })),
     ]);
   }
+  function chooseMerge(session) {
+    const others = manual().filter((item) => item.id !== session.id);
+    // A linha que está à vista: a do cartão ou, na busca, a do resultado. O id de um arquivo importado pode trazer aspas.
+    const id = CSS.escape(session.id);
+    menu(document.querySelector(`.main [data-session="${id}"] .row-main, .main [data-row="sessao-${id}"] .row-main`) || document.querySelector("#open-actions"), [
+      { heading: t("mergeHeading", session.name) },
+      ...others.map((other) => ({ label: other.name, name: "sessions", note: plural("countTabs", logic.countTabs(other)), run: () => edit("sessions.merge", { id: other.id, from: session.id }) })),
+    ]);
+  }
+  const canOpen = (session) => logic.countRestorable(session) > 0;
+  const actionsOf = (session) => [
+    { label: t("openNewWindow"), name: "open", keys: "enter", disabled: !canOpen(session), run: () => reopen(session) },
+    { label: t("openHere"), name: "tabs", keys: "mod+enter", disabled: !canOpen(session), run: () => reopen(session, ctx.windowId) },
+    { separator: true },
+    { label: renameLabel(session), name: "edit", keys: "mod+e", run: () => rename(session) },
+    session.kind === "manual" && { label: t("refreshSession"), name: "undo", run: () => edit("sessions.refresh", { id: session.id, windowId: ctx.windowId }) },
+    session.kind === "manual" && { label: t("mergeInto"), name: "layers", disabled: manual().length < 2, run: () => chooseMerge(session) },
+    { label: t("export"), name: "download", keys: "mod+s", run: () => exportOne(session) },
+    { separator: true },
+    { label: t("delete"), name: "trash", keys: "delete", danger: true, run: () => remove(session) },
+  ].filter(Boolean);
+  const openTab = (tab) => chrome.tabs.create({ url: tab.url, active: false, windowId: ctx.windowId }).then(() => notify(t("tabOpened")), fail);
 
-  function savedTab(tab) {
+  function savedTab(session, window, tab, index) {
     const restorable = logic.validUrl(tab.url);
-    const openTab = () => chrome.tabs.create({ url: tab.url, active: false, windowId: ctx.windowId }).then(() => notify("Aba aberta."), fail);
-    return h("button", { type: "button", class: "saved-tab", disabled: !restorable, title: restorable ? tab.url : "Página interna do navegador: não pode ser reaberta", onclick: openTab },
-      favicon(tab.url), h("span", {}, tab.title || tab.url), tab.pinned && icon("pin"));
+    const title = tab.title || tab.url;
+    return h("div", { class: "saved" },
+      h("button", { type: "button", class: "saved-tab", disabled: !restorable, title: restorable ? tab.url : t("internalPage"), onclick: () => openTab(tab) },
+        favicon(tab.url), h("span", {}, title), tab.pinned && icon("pin")),
+      session.kind === "manual" && button(t("takeOut", title), { name: "minus", iconOnly: true, "data-act": `out-${window}-${index}`, onclick: () => edit("sessions.removeTab", { id: session.id, window, tab: index, url: tab.url }) }));
+  }
+  function sitesOf(session) {
+    const seen = new Map(session.windows.flatMap((item) => item.tabs).filter((tab) => hostOf(tab.url)).map((tab) => [hostOf(tab.url), tab.url]));
+    return [...seen.values()].slice(0, SHOWN_SITES);
   }
   function card(session) {
     const total = logic.countTabs(session);
-    const restorable = logic.countRestorable(session);
-    const internal = total - restorable;
+    const internal = total - logic.countRestorable(session);
     const windows = session.windows.length;
-    const groups = session.windows.reduce((sum, item) => sum + item.groups.length, 0);
-    const meta = [plural(total, "aba", "abas"), internal > 0 && plural(internal, "não reabre", "não reabrem"), windows > 1 && plural(windows, "janela", "janelas"), groups > 0 && plural(groups, "grupo", "grupos")].filter(Boolean).join(" · ");
-    const details = h("div", { class: "saved-tabs", id: `session-${session.id}`, hidden: !open.has(session.id) });
-    const heading = (index) => (windows > 1 ? [h("h3", { class: "group-title" }, `Janela ${index + 1}`)] : []);
-    const fill = () => { if (!details.childElementCount) details.append(...session.windows.flatMap((item, index) => [...heading(index), ...item.tabs.map(savedTab)])); };
-    if (open.has(session.id)) fill();
-    const toggle = h("button", {
-      type: "button", class: "row-main", "data-act": "main", "aria-expanded": String(open.has(session.id)), "aria-controls": details.id,
-      onclick: () => {
-        const expanded = !open.delete(session.id);
-        if (expanded) { open.add(session.id); fill(); }
-        details.hidden = !expanded;
-        toggle.setAttribute("aria-expanded", String(expanded));
+    const restorable = canOpen(session);
+    const meta = [plural("countTabs", total), windows > 1 && plural("countWindows", windows)].filter(Boolean).join(" · ");
+    // Páginas internas do navegador não reabrem: a dica da linha avisa, e a lista aberta também.
+    const missing = internal > 0 && `${plural("countTabs", total)} · ${plural("countInternal", internal)}`;
+    const inside = h("div", { class: "saved-tabs", id: `session-${session.id}`, hidden: true });
+    const heading = (index) => (windows > 1 ? [h("h3", { class: "group-title" }, t("windowNumber", index + 1))] : []);
+    const expander = button("", { name: "chevron", iconOnly: true, "data-act": "toggle", "aria-controls": inside.id, onclick: () => expand(inside.hidden) });
+    function expand(on) {
+      if (on && !inside.childElementCount) inside.append(...(missing ? [h("p", { class: "note" }, missing)] : []), ...session.windows.flatMap((item, index) => [...heading(index), ...item.tabs.map((tab, place) => savedTab(session, index, tab, place))]));
+      if (on) open.add(session.id); else open.delete(session.id);
+      inside.hidden = !on;
+      expander.setAttribute("aria-expanded", String(on));
+      expander.title = t(on ? "hideTabs" : "showTabs", session.name);
+      expander.setAttribute("aria-label", expander.title);
+    }
+    expand(open.has(session.id));
+    const items = () => actionsOf(session);
+    const row = h("div", { class: "row" },
+      h("button", {
+        type: "button", class: `row-main${restorable ? " session-open" : ""}`, "data-act": "main",
+        title: [restorable ? t("openNamed", session.name) : t("onlyInternal"), missing, `${formatAgo(session.createdAt)} (${formatDate(session.createdAt)})`].filter(Boolean).join("\n"),
+        // Sem nada que possa reabrir, a linha ainda serve para ver o que ela guarda.
+        onclick: () => (restorable ? reopen(session) : expand(inside.hidden)),
       },
-    }, icon("chevron"), h("span", { class: "row-text" },
-      h("span", { class: "row-title" }, session.name),
-      h("span", { class: "row-sub" }, `${meta} · `, h("time", { dateTime: new Date(session.createdAt).toISOString(), title: formatDate(session.createdAt) }, formatAgo(session.createdAt)))));
-    return h("article", { class: "session", "data-session": session.id },
-      h("div", { class: "row" }, toggle,
-        button("Abrir", { name: "open", class: "session-open", "data-act": "open", title: restorable ? `Abrir “${session.name}” em janela nova` : "Só tem páginas internas do navegador, que não podem ser reabertas", disabled: !restorable, onclick: () => reopen(session) }),
-        button(`Mais ações para ${session.name}`, { name: "more", iconOnly: true, "data-act": "more", "aria-haspopup": "menu", onclick: (event) => openMenu(event.currentTarget, session) })),
-      details);
+        icon(session.kind === "auto" ? "layers" : "sessions"),
+        h("span", { class: "row-text" }, h("span", { class: "row-title" }, session.name),
+          h("span", { class: "row-sites" }, sitesOf(session).map(favicon)),
+          h("span", { class: "row-sub" }, meta))),
+      h("div", { class: "row-end" },
+        h("time", { class: "row-time", dateTime: new Date(session.createdAt).toISOString() }, formatSince(session.createdAt)),
+        h("div", { class: "row-actions" }, expander,
+          button(t("moreActions", session.name), { name: "more", iconOnly: true, "data-act": "more", "aria-haspopup": "menu", onclick: (event) => menu(event.currentTarget, items()) }))));
+    return h("article", { class: "session", "data-session": session.id }, describe(row, { verb: restorable ? t("openNewWindow") : t("seeTabs"), items, expand }), inside);
   }
   function render() {
-    if (status !== "ready") {
-      swap(list, [status === "loading" ? empty("sessions", "Carregando sessões…")
-        : empty("sessions", "Não foi possível ler as sessões", "Esta falha não apaga nada. Tente de novo ou reabra esta tela.", button("Tentar de novo", { name: "undo", kind: "primary", "data-act": "retry", onclick: retry }))]);
-      return;
-    }
-    const block = (title, items) => items.length > 0 && h("div", { class: "group", role: "group", "aria-label": title }, h("h2", { class: "group-title" }, title, h("span", {}, String(items.length))), items.map(card));
-    const manual = sessions.filter((item) => item.kind === "manual");
-    const auto = sessions.filter((item) => item.kind === "auto");
+    if (!source.ready()) { swap(list, [source.screen()]); return; }
+    const block = (key, title, items) => items.length > 0 && blocks.draw({ key, title, total: items.length, rows: items.map(card) });
     swap(list, [
-      unread > 0 && h("div", { class: "notice", role: "status" }, `${plural(unread, "sessão não pôde ser lida por esta versão e continua guardada", "sessões não puderam ser lidas por esta versão e continuam guardadas")}. Atualize a extensão para ler tudo.`),
-      !manual.length && empty("sessions", "Nenhuma sessão salva", "Salve as abas desta janela para fechar tudo agora e continuar depois de onde parou."),
-      block("Salvas por você", manual),
-      block("Cópias automáticas", auto),
+      unread > 0 && h("div", { class: "notice", role: "status" }, plural("sessionsNewer", unread)),
+      !manual().length && !unread && empty("sessions", t("noSessions"), t("noSessionsHint")),
+      block("manual", t("savedByYou"), manual()),
+      block("auto", t("autosaves"), sessions.filter((item) => item.kind === "auto")),
     ]);
+  }
+  // Sem nada que possa reabrir, resta ver o que a sessão guarda: sai da busca e mostra o cartão aberto.
+  function look(session) {
+    open.add(session.id);
+    ctx.reveal("sessions");
+    list.querySelector(`[data-session="${CSS.escape(session.id)}"] .row-main`)?.focus();
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes[logic.STORAGE_KEY]) reload();
   });
 
   return {
-    element, load, render, save, reopen,
-    count: () => sessions.filter((item) => item.kind === "manual").length,
-    search: (query) => sessions.filter((session) => fold(query).split(/\s+/).every((word) => fold(session.name).includes(word))),
+    element, load, render, save, keep, source,
+    // Na busca, a sessão é uma linha simples, com as mesmas ações.
+    found({ session, inside }) {
+      const [tab] = inside;
+      const title = tab && (tab.title || tab.url);
+      const sub = !tab ? plural("countTabs", logic.countTabs(session)) : inside.length > 1 ? t("foundInsideMore", title, formatNumber(inside.length - 1)) : t("foundInside", title);
+      // A página achada que não pode ser reaberta não ganha item, nem o separador que viria depois dele.
+      const alone = tab && logic.validUrl(tab.url);
+      const items = () => [alone && { label: t("openOnly", title), name: "tabs", run: () => openTab(tab) }, alone && { separator: true }, ...actionsOf(session)].filter(Boolean);
+      return line(`sessao-${session.id}`, { name: "sessions", label: session.name, sub, inside: Boolean(tab), items, ...(canOpen(session) ? { verb: t("openNewWindow"), run: () => reopen(session) } : { verb: t("seeTabs"), run: () => look(session) }) });
+    },
+    count: () => manual().length,
+    // Acha pelo nome ou pelo que está dentro. Primeiro as que combinam pelo nome, e as salvas pela pessoa antes das cópias automáticas.
+    search(query) {
+      const byHand = ({ session }) => Number(session.kind === "manual");
+      return searchInside(sessions, query, (session) => session.windows.flatMap((item) => item.tabs)).map(({ item, ...how }) => ({ session: item, ...how }))
+        .sort((a, b) => Number(b.named) - Number(a.named) || byHand(b) - byHand(a));
+    },
   };
 }

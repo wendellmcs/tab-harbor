@@ -1,4 +1,4 @@
-// Gera icons/icon{16,32,48,128}.png a partir do desenho da âncora Tab Harbor (zero dependências).
+// Gera icons/icon{16,32,48,128}.png a partir do desenho do Tab Harbor, a tecla Enter (zero dependências).
 // Uso: node tools/generate-icons.mjs
 import { deflateSync } from "node:zlib";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -59,28 +59,23 @@ function sdRoundRect(u, v, r) {
   const qy = Math.abs(v - 0.5) - (0.5 - r);
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
 }
-function isAnchor(u, v) {
-  const ringD = Math.abs(Math.hypot(u - 0.5, v - 0.215) - 0.082);
-  if (ringD < 0.028) return true;
-  if (Math.abs(u - 0.5) < 0.038 && v > 0.215 && v < 0.72) return true;
-  if (Math.abs(v - 0.345) < 0.032 && Math.abs(u - 0.5) < 0.205) return true;
-  const arcD = Math.abs(Math.hypot(u - 0.5, v - 0.555) - 0.195);
-  if (arcD < 0.032 && v > 0.555) return true;
-  if ((Math.abs(u - 0.305) < 0.038 || Math.abs(u - 0.695) < 0.038) && v > 0.44 && v < 0.6) return true;
-  return false;
-}
-function mix(a, b, t) {
-  return a.map((value, i) => Math.round(value + (b[i] - value) * t));
+// A seta da tecla Enter, em traços de ponta redonda: [de, até].
+const STROKES = [[[0.7, 0.29], [0.7, 0.57]], [[0.7, 0.57], [0.31, 0.57]], [[0.31, 0.57], [0.45, 0.43]], [[0.31, 0.57], [0.45, 0.71]]];
+const HALF_WIDTH = 0.052;
+function isArrow(u, v) {
+  return STROKES.some(([[ax, ay], [bx, by]]) => {
+    const [dx, dy] = [bx - ax, by - ay];
+    const along = Math.min(1, Math.max(0, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(u - ax - along * dx, v - ay - along * dy) < HALF_WIDTH;
+  });
 }
 
-const EMERALD_LIGHT = [52, 211, 153]; // #34d399
-const EMERALD_DEEP = [4, 120, 87]; // #047857
-const ANCHOR_INK = [236, 253, 245]; // #ecfdf5
+const ORANGE = [207, 62, 23]; // #cf3e17
+const WHITE = [255, 255, 255];
 
 function sample(u, v) {
   if (sdRoundRect(u, v, 0.22) > 0) return null; // transparente fora do retângulo arredondado
-  const t = (u + v) / 2;
-  return isAnchor(u, v) ? ANCHOR_INK : mix(EMERALD_LIGHT, EMERALD_DEEP, t);
+  return isArrow(u, v) ? WHITE : ORANGE;
 }
 
 function renderMaster() {

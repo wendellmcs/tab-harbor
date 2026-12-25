@@ -1,23 +1,30 @@
 /* Tab Harbor: valores de design. Claro e escuro saem do mesmo lugar, por light-dark(). */
+@font-face { font-family: Inter; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+
 :root {
   color-scheme: light dark;
 
-  /* Superfícies: verde de água funda, do casco ao papel de carta náutica */
-  --bg: light-dark(#f3f7f5, #0c1412);
-  --surface: light-dark(#ffffff, #14201c);
-  --surface-2: light-dark(#e6eeea, #1d2c27);
-  --border: light-dark(#d3ded9, #263832);
-  --border-strong: light-dark(#7a8f86, #5f7a70);
+  /* Superfícies neutras: a cor fica para o que importa */
+  --bg: light-dark(#ffffff, #1b1b1e);
+  --surface: light-dark(#ffffff, #242428);
+  --surface-2: light-dark(#f3f3f5, #2a2a2f);
+  --fill: light-dark(#ebebee, #36363c);
+  --raised: light-dark(#ffffff, #46464e);
+  --border: light-dark(#ececef, #2c2c31);
+  --border-strong: light-dark(#85858f, #767680);
 
-  /* Texto: AA sobre bg, surface e surface-2 */
-  --text: light-dark(#0f1f1a, #e6f1ec);
-  --text-2: light-dark(#486057, #a3b9b0);
+  /* Texto: AA sobre bg, surface, surface-2 e fill */
+  --text: light-dark(#1a1a1d, #f1f1f3);
+  --text-2: light-dark(#6a6a73, #a0a0aa);
 
-  /* Destaque esmeralda */
-  --accent: light-dark(#047857, #34d399);
-  --accent-hover: light-dark(#065f46, #6ee7b7);
-  --accent-dim: light-dark(#d5efe4, #143a2d);
-  --accent-ink: light-dark(#ffffff, #04231a);
+  /* Destaque: cursor, foco, chaves ligadas e linha do tempo */
+  --accent: light-dark(#cf3e17, #ff6b42);
+  --accent-hover: light-dark(#b53411, #ff8462);
+  --accent-dim: light-dark(#fbece7, #3a2620);
+  --accent-ink: light-dark(#ffffff, #1b1b1e);
+
+  /* Grupo sem cor escolhida, e o cinza dos grupos do navegador */
+  --grey: #8a939b;
 
   /* Avisos */
   --warn: light-dark(#8a4b00, #fbbf24);
@@ -25,14 +32,14 @@
   --danger: light-dark(#b42318, #fca5a5);
   --danger-dim: light-dark(#fde8e6, #3b1a1a);
 
-  /* Tipografia do sistema, sem rede */
-  --font: system-ui, "Segoe UI Variable", "Segoe UI", sans-serif;
+  /* A fonte vem no pacote, sem rede */
+  --font: Inter, system-ui, "Segoe UI Variable", "Segoe UI", sans-serif;
   --text-xs: 12px;
   --text-sm: 13px;
-  --text-md: 14px;
-  --text-input: 15px;
-  --text-lg: 18px;
-  --text-xl: 40px;
+  --text-md: 13.5px;
+  --text-lg: 15px;
+  --text-input: 17px;
+  --text-xl: 26px;
 
   --space-0: 2px;
   --space-1: 4px;
@@ -41,6 +48,7 @@
   --space-2h: 10px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 40px;
 
@@ -52,12 +60,16 @@
   --icon-sm: 16px;
   --icon: 18px;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-2xs: 3px;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 13px;
   --radius-full: 999px;
 
   --line: thin solid var(--border);
-  --shadow: 0 8px 28px light-dark(rgba(15, 31, 26, .18), rgba(0, 0, 0, .5));
+  --shadow: 0 0 0 1px var(--border), 0 18px 44px -6px light-dark(rgba(0, 0, 0, .34), rgba(0, 0, 0, .6));
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, .18);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

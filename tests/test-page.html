@@ -19,7 +19,9 @@
     </p>
     <div id="frames"></div>
     <script>
-      const player = () => document.querySelector("video");
+      // Guardado: dentro de um shadow root, uma busca pela página não o acharia.
+      let video = document.querySelector("video");
+      const player = () => video;
       const on = (id, action) => document.getElementById(id).addEventListener("click", action);
       const query = new URLSearchParams(location.search);
       if (query.has("src")) player().src = query.get("src");
@@ -30,15 +32,24 @@
         frame.width = 560;
         frame.height = 360;
         document.getElementById("frames").append(frame);
+        // O vídeo mora no quadro, e cada botão age só na página dele.
+        for (const button of document.querySelectorAll("button")) button.disabled = true;
       }
-      if (query.has("shadow")) {
+      if (query.get("shadow") === "late") {
+        // O elemento já está na página; o conteúdo dele chega depois, sem nenhuma mudança visível de fora.
+        window.hidden = player();
+        window.hidden.remove();
+        const host = document.getElementById("frames").appendChild(document.createElement("late-player"));
+        window.mount = () => host.attachShadow({ mode: "open" }).append(player());
+      } else if (query.has("shadow")) {
         const host = document.createElement("test-player");
-        host.attachShadow({ mode: query.get("shadow") }).append(player());
+        host.attachShadow({ mode: query.get("shadow") === "closed" ? "closed" : "open" }).append(player());
         document.getElementById("frames").append(host);
       }
       on("replace", () => {
         const next = player().cloneNode();
         player().replaceWith(next);
+        video = next;
       });
       on("rewrite", () => { player().playbackRate = 1; });
       on("insist", () => player().addEventListener("ratechange", (event) => { if (event.target.playbackRate !== 1) event.target.playbackRate = 1; }));

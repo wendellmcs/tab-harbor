@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Tab Harbor",
-  "version": "2.0.0",
-  "description": "Organiza abas, guarda sessões com cópia automática, controla a velocidade dos vídeos e bloqueia anúncios conhecidos.",
+  "version": "3.0.0",
+  "description": "__MSG_appDescription__",
+  "default_locale": "en",
   "minimum_chrome_version": "123",
   "permissions": [
     "tabs",
@@ -16,6 +17,14 @@
     "declarativeNetRequest",
     "sidePanel"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "blocklist", "enabled": false, "path": "rules/blocklist.json" }
+    ]
+  },
+  "omnibox": {
+    "keyword": "th"
+  },
   "background": {
     "service_worker": "background.js"
   },
@@ -55,40 +64,40 @@
       "suggested_key": {
         "default": "Alt+Shift+Up"
       },
-      "description": "Vídeo: mais rápido"
+      "description": "__MSG_cmdVideoFaster__"
     },
     "video-slower": {
       "suggested_key": {
         "default": "Alt+Shift+Down"
       },
-      "description": "Vídeo: mais devagar"
+      "description": "__MSG_cmdVideoSlower__"
     },
     "video-reset": {
       "suggested_key": {
         "default": "Alt+Shift+0"
       },
-      "description": "Vídeo: velocidade normal"
+      "description": "__MSG_cmdVideoReset__"
     },
     "video-pip": {
-      "description": "Vídeo: janela flutuante"
+      "description": "__MSG_cmdVideoPip__"
     },
     "video-back": {
-      "description": "Vídeo: voltar 10 segundos"
+      "description": "__MSG_cmdVideoBack__"
     },
     "video-forward": {
-      "description": "Vídeo: avançar 10 segundos"
+      "description": "__MSG_cmdVideoForward__"
     },
     "save-session": {
-      "description": "Salvar as abas desta janela"
+      "description": "__MSG_cmdSaveSession__"
     },
     "close-duplicates": {
-      "description": "Fechar abas duplicadas"
+      "description": "__MSG_cmdCloseDuplicates__"
     },
     "undo-close": {
-      "description": "Reabrir abas fechadas"
+      "description": "__MSG_cmdUndoClose__"
     },
     "group-by-site": {
-      "description": "Agrupar abas por site"
+      "description": "__MSG_cmdGroupBySite__"
     }
   }
 }

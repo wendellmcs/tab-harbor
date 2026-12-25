@@ -6,6 +6,8 @@
 node_modules/
 dist/
 tests/artifacts/
+# o navegador cria esta pasta ao carregar a extensão sem compactação
+_metadata/
 # anotações pessoais, fora do repositório público
 PROMPTS.md
 MEDICAO.md

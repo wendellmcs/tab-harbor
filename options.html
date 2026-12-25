@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="pt-BR">
+<html>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tab Harbor — Configurações</title>
+    <title data-i18n="optTitle"></title>
     <script src="ui/theme.js"></script>
+    <link rel="preload" href="styles/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles/tokens.css">
     <link rel="stylesheet" href="styles/controls.css">
     <link rel="stylesheet" href="options.css">
@@ -13,89 +14,100 @@
     <div class="shell">
       <aside class="side">
         <h1><img src="icons/icon48.png" alt="" width="32" height="32"> Tab Harbor</h1>
-        <input type="search" id="search" class="input" placeholder="Buscar uma opção" aria-label="Buscar uma opção" autocomplete="off">
-        <nav id="nav" aria-label="Seções das configurações"></nav>
+        <input type="search" id="search" class="input" data-i18n-placeholder="optSearch" data-i18n-label="optSearch" autocomplete="off">
+        <nav id="nav" data-i18n-label="optSections"></nav>
         <p class="note" id="version"></p>
       </aside>
       <main id="main">
         <section id="geral" aria-labelledby="geral-t">
-          <h2 id="geral-t">Geral</h2>
+          <h2 id="geral-t" data-i18n="optGeneral"></h2>
           <div class="card">
-            <label class="field"><span>Tema<small>Automático acompanha o sistema.</small></span>
-              <select class="input" data-path="general.theme"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
-            <label class="field"><span>Número no ícone<small>O que mostrar sobre o ícone da extensão.</small></span>
-              <select class="input" data-path="general.badgeMode"><option value="duplicates">Abas duplicadas</option><option value="total">Total de abas da janela</option><option value="none">Nada</option></select></label>
+            <label class="field"><span data-i18n="optTheme"><small data-i18n="optThemeHint"></small></span>
+              <select class="input" data-path="general.theme"><option value="auto" data-i18n="optAuto"></option><option value="light" data-i18n="optLight"></option><option value="dark" data-i18n="optDark"></option></select></label>
+            <label class="field"><span data-i18n="optBadge"><small data-i18n="optBadgeHint"></small></span>
+              <select class="input" data-path="general.badgeMode"><option value="duplicates" data-i18n="optBadgeDuplicates"></option><option value="total" data-i18n="optBadgeTotal"></option><option value="none" data-i18n="optBadgeNone"></option></select></label>
           </div>
         </section>
 
         <section id="sessoes" aria-labelledby="sessoes-t">
-          <h2 id="sessoes-t">Sessões</h2>
+          <h2 id="sessoes-t" data-i18n="sessions"></h2>
           <div class="card">
-            <label class="switch"><span class="switch-text"><span>Cópia automática</span><small>Guarda as 10 últimas versões das suas janelas, só quando algo muda.</small></span><input type="checkbox" role="switch" data-path="general.autosave"></label>
-            <label class="field" data-needs="general.autosave"><span>Intervalo<small>Minutos entre uma cópia e outra, de 1 a 120.</small></span><input class="input" type="number" min="1" max="120" step="1" data-path="general.autosaveMinutes"></label>
+            <label class="switch"><span class="switch-text"><span data-i18n="autosaveName"></span><small data-i18n="optAutosaveHint"></small></span><input type="checkbox" role="switch" data-path="general.autosave"></label>
+            <label class="field" data-needs="general.autosave"><span data-i18n="optInterval"><small data-i18n="optIntervalHint"></small></span><input class="input" type="number" min="1" max="120" step="1" data-path="general.autosaveMinutes"></label>
+          </div>
+        </section>
+
+        <section id="arquivo" aria-labelledby="arquivo-t">
+          <h2 id="arquivo-t" data-i18n="archive"></h2>
+          <div class="card">
+            <label class="switch"><span class="switch-text"><span data-i18n="archiveSwitch"></span><small data-i18n="optArchiveHint"></small></span><input type="checkbox" role="switch" data-path="archive.enabled"></label>
+            <label class="field" data-needs="archive.enabled"><span data-i18n="archiveAfter"><small data-i18n="optArchiveAfterHint"></small></span><select class="input" id="archive-days" data-path="archive.days"></select></label>
           </div>
         </section>
 
         <section id="video" aria-labelledby="video-t">
-          <h2 id="video-t">Vídeo</h2>
+          <h2 id="video-t" data-i18n="video"></h2>
           <div class="card">
-            <label class="switch"><span class="switch-text"><span>Ferramentas de vídeo</span><small>Desligar esconde os controles e desativa os atalhos.</small></span><input type="checkbox" role="switch" data-path="videoSpeed.enabled"></label>
-            <label class="switch" data-needs="videoSpeed.enabled"><span class="switch-text"><span>Aplicar a velocidade padrão em todos os sites</span><small>O navegador vai pedir acesso a todos os sites. Sem isto, valem só os sites que você mandar lembrar.</small></span><input type="checkbox" role="switch" id="persistent" data-path="videoSpeed.persistent"></label>
-            <label class="switch" data-needs="videoSpeed.enabled"><span class="switch-text"><span>Mostrar aviso sobre o vídeo</span><small>Aparece por um instante quando a velocidade muda.</small></span><input type="checkbox" role="switch" data-path="videoSpeed.showOverlay"></label>
-            <label class="switch" data-needs="videoSpeed.enabled"><span class="switch-text"><span>Manter a velocidade se o site tentar mudar</span><small>A extensão desiste depois de algumas tentativas, para não travar o player.</small></span><input type="checkbox" role="switch" data-path="videoSpeed.fightback"></label>
+            <label class="switch"><span class="switch-text"><span data-i18n="optVideoTools"></span><small data-i18n="optVideoToolsHint"></small></span><input type="checkbox" role="switch" data-path="videoSpeed.enabled"></label>
+            <label class="switch" data-needs="videoSpeed.enabled"><span class="switch-text"><span data-i18n="optPersistent"></span><small data-i18n="optPersistentHint"></small></span><input type="checkbox" role="switch" id="persistent" data-path="videoSpeed.persistent"></label>
+            <label class="switch" data-needs="videoSpeed.enabled"><span class="switch-text"><span data-i18n="optOverlay"></span><small data-i18n="optOverlayHint"></small></span><input type="checkbox" role="switch" data-path="videoSpeed.showOverlay"></label>
+            <label class="switch" data-needs="videoSpeed.enabled"><span class="switch-text"><span data-i18n="optFightback"></span><small data-i18n="optFightbackHint"></small></span><input type="checkbox" role="switch" data-path="videoSpeed.fightback"></label>
           </div>
           <div class="card" data-needs="videoSpeed.enabled">
-            <label class="field"><span>Velocidade padrão<small>Usada quando a opção “todos os sites” está ligada.</small></span><input class="input" type="number" min="0.1" max="16" step="0.05" data-path="videoSpeed.defaultRate"></label>
-            <label class="field"><span>Passo dos botões e atalhos</span><input class="input" type="number" min="0.05" max="1" step="0.05" data-path="videoSpeed.step"></label>
-            <label class="field"><span>Velocidade mínima</span><input class="input" type="number" min="0.1" max="4" step="0.05" data-path="videoSpeed.min"></label>
-            <label class="field"><span>Velocidade máxima</span><input class="input" type="number" min="0.1" max="16" step="0.05" data-path="videoSpeed.max"></label>
-            <label class="field"><span>Velocidades prontas<small>Até 8, separadas por espaço. Exemplo: 1 1,25 1,5 2</small></span><input class="input" type="text" data-path="videoSpeed.presets" data-type="rates" inputmode="decimal"></label>
-            <label class="field"><span>Quando parecer transmissão ao vivo<small>A detecção é uma estimativa e pode errar.</small></span>
-              <select class="input" data-path="videoSpeed.livePolicy"><option value="suggest">Perguntar antes</option><option value="reset">Manter em 1x</option><option value="ignore">Aplicar mesmo assim</option></select></label>
+            <label class="field"><span data-i18n="optDefaultRate"><small data-i18n="optDefaultRateHint"></small></span><input class="input" type="number" min="0.1" max="16" step="0.05" data-path="videoSpeed.defaultRate"></label>
+            <label class="field"><span data-i18n="optStep"></span><input class="input" type="number" min="0.05" max="1" step="0.05" data-path="videoSpeed.step"></label>
+            <label class="field"><span data-i18n="optMin"></span><input class="input" type="number" min="0.1" max="4" step="0.05" data-path="videoSpeed.min"></label>
+            <label class="field"><span data-i18n="optMax"></span><input class="input" type="number" min="0.1" max="16" step="0.05" data-path="videoSpeed.max"></label>
+            <label class="field"><span data-i18n="readySpeeds"><small data-i18n="optPresetsHint"></small></span><input class="input" type="text" data-path="videoSpeed.presets" data-type="rates" inputmode="text"></label>
+            <label class="field"><span data-i18n="optLive"><small data-i18n="optLiveHint"></small></span>
+              <select class="input" data-path="videoSpeed.livePolicy"><option value="suggest" data-i18n="liveSuggest"></option><option value="reset" data-i18n="liveReset"></option><option value="ignore" data-i18n="liveIgnore"></option></select></label>
           </div>
         </section>
 
         <section id="sites" aria-labelledby="sites-t">
-          <h2 id="sites-t">Sites lembrados</h2>
+          <h2 id="sites-t" data-i18n="optSites"></h2>
           <div class="card" id="site-list"></div>
         </section>
 
         <section id="bloqueio" aria-labelledby="bloqueio-t">
-          <h2 id="bloqueio-t">Bloqueio</h2>
+          <h2 id="bloqueio-t" data-i18n="blocking"></h2>
           <div class="card">
-            <label class="switch"><span class="switch-text"><span>Bloquear anúncios e rastreadores</span><small>Lista curta de domínios conhecidos. Age só neste navegador.</small></span><input type="checkbox" role="switch" data-path="adblock.enabled"></label>
+            <label class="switch"><span class="switch-text"><span data-i18n="blockAds"></span><small data-i18n="optBlockHint"></small></span><input type="checkbox" role="switch" data-path="adblock.enabled"></label>
           </div>
           <div class="card" data-needs="adblock.enabled">
-            <label class="field is-tall"><span>Bloquear também<small>Um domínio por linha.</small></span><textarea class="input" rows="4" spellcheck="false" data-path="adblock.customBlock" data-type="list" placeholder="anuncios.example"></textarea></label>
-            <label class="field is-tall"><span>Sempre permitir<small>Vence qualquer bloqueio.</small></span><textarea class="input" rows="4" spellcheck="false" data-path="adblock.customAllow" data-type="list" placeholder="player.example"></textarea></label>
-            <label class="field is-tall"><span>Sites pausados<small>Nada é bloqueado dentro destes sites.</small></span><textarea class="input" rows="4" spellcheck="false" data-path="adblock.pausedSites" data-type="list" placeholder="site-que-quebrou.example"></textarea></label>
+            <label class="field is-tall"><span data-i18n="optBlockAlso"><small data-i18n="optBlockAlsoHint"></small></span><textarea class="input" rows="4" spellcheck="false" data-path="adblock.customBlock" data-type="list" data-i18n-placeholder="optBlockAlsoExample"></textarea></label>
+            <label class="field is-tall"><span data-i18n="optAlwaysAllow"><small data-i18n="optAlwaysAllowHint"></small></span><textarea class="input" rows="4" spellcheck="false" data-path="adblock.customAllow" data-type="list" placeholder="player.example"></textarea></label>
+            <label class="field is-tall"><span data-i18n="optPaused"><small data-i18n="optPausedHint"></small></span><textarea class="input" rows="4" spellcheck="false" data-path="adblock.pausedSites" data-type="list" data-i18n-placeholder="optPausedExample"></textarea></label>
           </div>
         </section>
 
         <section id="atalhos" aria-labelledby="atalhos-t">
-          <h2 id="atalhos-t">Atalhos</h2>
+          <h2 id="atalhos-t" data-i18n="optShortcuts"></h2>
           <div class="card">
-            <dl id="shortcuts"></dl>
-            <div class="actions"><button type="button" class="btn btn-ghost" id="edit-shortcuts">Mudar atalhos no navegador</button></div>
+            <dl id="shortcuts" class="keys"></dl>
+            <div class="actions"><button type="button" class="btn btn-ghost" id="edit-shortcuts" data-i18n="optEditShortcuts"></button></div>
           </div>
         </section>
 
         <section id="dados" aria-labelledby="dados-t">
-          <h2 id="dados-t">Dados</h2>
+          <h2 id="dados-t" data-i18n="optData"></h2>
           <div class="card">
-            <p>Tudo fica neste navegador. Remover a extensão apaga as sessões e as preferências, então guarde uma cópia antes.</p>
+            <p data-i18n="optDataNote"></p>
             <div class="actions">
-              <button type="button" class="btn btn-primary" id="export">Exportar tudo</button>
-              <button type="button" class="btn btn-ghost" id="import">Importar arquivo</button>
+              <button type="button" class="btn btn-primary" id="export" data-i18n="optExportAll"></button>
+              <button type="button" class="btn btn-ghost" id="import" data-i18n="optImport"></button>
               <input type="file" id="file" accept="application/json,.json" hidden>
-              <button type="button" class="btn btn-danger" id="reset">Voltar tudo ao padrão</button>
+              <button type="button" class="btn btn-danger" id="reset" data-i18n="optReset"></button>
             </div>
           </div>
         </section>
-        <div role="status"><p id="nothing" class="empty" hidden>Nenhuma opção encontrada. Tente outra palavra ou apague a busca.</p></div>
+        <div role="status"><p id="nothing" class="empty" hidden data-i18n="optNothing"></p></div>
       </main>
     </div>
     <div id="toasts" role="status" aria-live="polite"></div>
+    <script src="lib/i18n.js"></script>
+    <script src="ui/translate.js"></script>
+    <script src="lib/notice.js"></script>
     <script src="lib/url.js"></script>
     <script src="lib/format.js"></script>
     <script src="lib/tabs-logic.js"></script>

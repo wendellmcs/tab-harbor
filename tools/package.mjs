@@ -7,17 +7,25 @@ import { fileURLToPath } from "node:url";
 import { crc32, deflateRawSync } from "node:zlib";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PARTS = ["manifest.json", "background.js", "popup.html", "sidepanel.html", "options.html", "options.css", "options.js", "lib", "content", "ui", "styles", "rules", "icons/*.png", "LICENSE"];
+const PARTS = ["manifest.json", "background.js", "popup.html", "sidepanel.html", "options.html", "options.css", "options.js", "_locales", "lib", "content", "ui", "styles", "rules", "icons/*.png", "LICENSE", "THIRD_PARTY.md"];
 const FOLDER = "tab-harbor";
 
 export function packageFiles() {
   // --error-unmatch: uma parte que o git não conhece é erro, e não um pacote incompleto em silêncio.
   return execFileSync("git", ["ls-files", "-z", "--error-unmatch", "--", ...PARTS], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean).sort();
 }
-export function stage(directory) {
-  for (const file of packageFiles()) {
+// language: a cópia fica só com esse idioma, e o navegador não tem outro para escolher. Sem ele, igual ao pacote.
+export function stage(directory, language) {
+  const files = packageFiles();
+  if (language && !files.includes(`_locales/${language}/messages.json`)) throw new Error(`Não há textos em _locales/${language}.`);
+  for (const file of files) {
+    if (language && file.startsWith("_locales/") && !file.startsWith(`_locales/${language}/`)) continue;
     mkdirSync(dirname(join(directory, file)), { recursive: true });
     cpSync(join(ROOT, file), join(directory, file));
+  }
+  if (language) {
+    const path = join(directory, "manifest.json");
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), default_locale: language }));
   }
   return directory;
 }
@@ -56,10 +64,10 @@ function zip(entries) {
 }
 
 // Importado por outro arquivo ou por "node -e", argv[1] pode nem ser um caminho que existe.
-function isMain() {
-  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+export function isMain(url) {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); } catch { return false; }
 }
-if (isMain()) {
+if (isMain(import.meta.url)) {
   const { version } = JSON.parse(readFileSync(join(ROOT, "manifest.json"), "utf8"));
   const files = packageFiles();
   const output = join(ROOT, "dist", `${FOLDER}-${version}.zip`);

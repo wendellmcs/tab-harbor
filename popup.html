@@ -1,21 +1,39 @@
 <!doctype html>
-<html lang="pt-BR">
+<html>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tab Harbor</title>
     <script src="ui/theme.js"></script>
+    <script src="ui/early.js"></script>
+    <link rel="preload" href="styles/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles/tokens.css">
     <link rel="stylesheet" href="styles/controls.css">
     <link rel="stylesheet" href="styles/app.css">
+    <link rel="modulepreload" href="ui/closed.js">
+    <link rel="modulepreload" href="ui/dom.js">
+    <link rel="modulepreload" href="ui/drag.js">
+    <link rel="modulepreload" href="ui/home.js">
+    <link rel="modulepreload" href="ui/sessions.js">
+    <link rel="modulepreload" href="ui/shield.js">
+    <link rel="modulepreload" href="ui/archive.js">
+    <link rel="modulepreload" href="ui/spaces.js">
+    <link rel="modulepreload" href="ui/tabs.js">
+    <link rel="modulepreload" href="ui/video.js">
   </head>
   <body data-surface="popup">
-    <div id="app"><p class="boot">Abrindo o Tab Harbor… Se esta mensagem não sair, recarregue a extensão na página de extensões do navegador.</p></div>
+    <div id="app"><p class="boot" data-i18n="boot"></p></div>
+    <script src="lib/i18n.js"></script>
+    <script src="ui/translate.js"></script>
+    <script src="lib/notice.js"></script>
     <script src="lib/url.js"></script>
     <script src="lib/format.js"></script>
     <script src="lib/tabs-logic.js"></script>
     <script src="lib/sessions-logic.js"></script>
+    <script src="lib/spaces-logic.js"></script>
+    <script src="lib/archive-logic.js"></script>
     <script src="lib/settings.js"></script>
+    <script src="lib/actions.js"></script>
     <script src="lib/video-client.js"></script>
     <script type="module" src="ui/app.js"></script>
   </body>
