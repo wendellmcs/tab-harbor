@@ -2887,9 +2887,14 @@ async function groups(browser, test) {
     await ui.until("document.querySelector('[data-row^=fechada-] .row-sub')?.textContent === 'Dentro: Página frente'", "janela achada pela segunda aba");
     // Se a leitura falha, a busca diz que não procurou ali.
     await ui.eval("{ window.realClosed = chrome.sessions.getRecentlyClosed; chrome.sessions.getRecentlyClosed = () => Promise.reject(new Error('sem histórico')); }");
-    await browser.worker.eval("chrome.tabs.create({ url: 'about:blank', active: false }).then((tab) => new Promise((done) => setTimeout(done, 200)).then(() => chrome.tabs.remove(tab.id))).then(() => true)");
-    await ui.until("document.querySelector('.main .notice')?.textContent.includes('Não foi possível ler: Fechadas há pouco')", "aviso na busca");
-    await ui.eval("{ chrome.sessions.getRecentlyClosed = window.realClosed; }");
+    try {
+      // A tela relê as fechadas quando o navegador avisa que a lista mudou. Uma guia vazia fechada logo depois de criada
+      // nem sempre entra na lista (medido: no Edge, e no Chrome em máquina lenta, não entra): uma página carregada entra sempre.
+      const trigger = await browser.worker.eval(`chrome.tabs.create({ url: ${JSON.stringify(blank("gatilho"))}, active: false }).then((tab) => tab.id)`);
+      await until(async () => (await tabOf(browser, "?gatilho"))?.status === "complete", "página que vai ser fechada");
+      await browser.worker.eval(`chrome.tabs.remove(${trigger}).then(() => true)`);
+      await ui.until("Boolean(document.querySelector('.main .notice')?.textContent.includes('Não foi possível ler: Fechadas há pouco'))", "aviso na busca");
+    } finally { await ui.eval("{ chrome.sessions.getRecentlyClosed = window.realClosed; }"); }
     await clear(ui, "#search");
     // A que já voltou saiu do que o Desfazer guarda.
     await browser.worker.eval("TabHarborTabsService.undo().then(() => true)");

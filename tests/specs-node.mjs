@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 import { build, download, readHosts } from "../tools/update-filters.mjs";
+import { until } from "./support/browser.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -96,6 +97,20 @@ globalThis.projectSpecs = (test, equal, ok) => {
     const loose = (html) => [...html.replace(/<!--.*?-->/gs, "").matchAll(/>([^<>]*\p{L}[^<>]*)<|\s(?:placeholder|title|alt|aria-label)="([^"]*\p{L}[^"]*)"/gu)].map(([, text, attribute]) => (text ?? attribute).trim()).filter((text) => text !== "Tab Harbor" && !/^[a-z.]+\.example$/.test(text));
     equal(loose('<p>"Olá", disse</p><b title="Oi">1</b><i alt="">Tab Harbor</i>'), ['"Olá", disse', "Oi"], "texto que começa com aspas");
     equal(pages.flatMap((path) => loose(read(path))), [], "páginas");
+  });
+
+  // ---------- a espera dos testes de navegador ----------
+  // O prazo esgotado precisa dizer o que a verificação viu por último: foi essa frase que guiou um diagnóstico errado.
+  test("espera dos testes: o prazo esgotado diz o que foi visto por último", async () => {
+    const never = new Promise(() => {});
+    const sequence = (...steps) => { let turn = 0; return () => steps[Math.min(turn++, steps.length - 1)](); };
+    const failure = (check) => until(check, "caso", 20, 1).then(() => "passou", (error) => error.message);
+    equal(await failure(() => never), 'tempo esgotado: caso (último: "a verificação não terminou")', "nunca respondeu");
+    equal(await failure(sequence(() => Promise.resolve(undefined), () => never)), "tempo esgotado: caso (último: sem valor)", "respondeu sem valor e depois travou");
+    equal(await failure(sequence(() => Promise.reject(new Error("erro real")), () => never)), 'tempo esgotado: caso (último: "erro real")', "falhou e depois travou");
+    equal(await failure(sequence(() => Promise.resolve(false), () => never)), "tempo esgotado: caso (último: false)", "respondeu falso e depois travou");
+    equal(await failure(() => Promise.resolve(0)), "tempo esgotado: caso (último: 0)", "sempre zero");
+    equal(await until(sequence(() => Promise.resolve(""), () => Promise.resolve("achou")), "caso", 2000, 1), "achou", "devolve o valor quando ele chega");
   });
 };
 

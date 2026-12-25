@@ -42,15 +42,18 @@ const slack = () => Math.min(4, Math.max(1, os.loadavg()[0] / os.availableParall
 export async function until(check, message, timeout = PATIENCE, interval = 60) {
   const deadline = Date.now() + timeout * slack();
   let last;
+  let seen = false;
   for (;;) {
-    // Uma verificação presa também acaba no prazo, sem encobrir o último valor visto.
+    // Uma verificação presa também acaba no prazo, sem encobrir o que já se viu. "Não terminou" só vale para a que
+    // nunca deu resposta nem erro: a que respondeu undefined (o elemento não existe) ou falhou não é página travada.
     const late = new AbortController();
     const stuck = new Error("a verificação não terminou");
     try {
       last = await Promise.race([check(), sleep(Math.max(1, deadline - Date.now()), null, { signal: late.signal }).then(() => { throw stuck; })]);
+      seen = true;
       if (last) return last;
-    } catch (error) { if (error.fatal) throw error; if (error !== stuck || last === undefined) last = error.message; } finally { late.abort(); }
-    if (Date.now() > deadline) throw new Error(`tempo esgotado: ${message} (último: ${JSON.stringify(last)})`);
+    } catch (error) { if (error.fatal) throw error; if (error !== stuck) seen = true; if (error !== stuck || !seen) last = error.message; } finally { late.abort(); }
+    if (Date.now() > deadline) throw new Error(`tempo esgotado: ${message} (último: ${last === undefined ? "sem valor" : JSON.stringify(last)})`);
     await sleep(interval);
   }
 }
